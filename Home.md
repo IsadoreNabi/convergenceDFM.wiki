@@ -73,37 +73,20 @@ $$</p>
 \mathbf{F}_{Y,t} = \boldsymbol{\mu}_Y + \boldsymbol{\phi}<em>Y \odot (\mathbf{F}</em>{Y,t-1} - \boldsymbol{\mu}<em>Y) + \boldsymbol{\beta} (\mathbf{F}</em>{X,t-1} - \boldsymbol{\mu}_X) + \boldsymbol{\sigma}<em>Y \odot \boldsymbol{\eta}</em>{Y,t}
 $$</p>
 <p>where $\boldsymbol{\phi} = e^{-\boldsymbol{\kappa}}$, and $\boldsymbol{\beta}$ captures the <strong>cross-factor coupling</strong> (convergence channel).</p>
-<p><strong>Convergence Evidence</strong>: If $\boldsymbol{\kappa}_Y \in (0, 1)$ (equivalently $$\boldsymbol{\phi}_Y \in (0, 1)$$) and the 95% credible interval lies entirely within this range, we have strong Bayesian evidence for mean-reversion.</p>
-<h3>4.2. Summary of Related Methods and Where This Package Fits</h3>
-<p><strong>Problem.</strong> You want to test whether an <strong>observed system</strong> $Y_{t,k}$ (e.g., market prices by sector) <strong>converges</strong> toward a <strong>reference system</strong> $X_{t,k}$ (e.g., theoretical equilibrium prices), where both are <strong>high-dimensional</strong> ($K \gg 5$) and exhibit <strong>latent common dynamics</strong>. The challenge is <strong>testing convergence formally</strong> while <strong>controlling dimensionality</strong> and <strong>quantifying uncertainty</strong>.</p>
-<p><strong>What this package does.</strong> The package:</p>
-<ol>
-<li><strong>Reduces dimensionality</strong> via <strong>PLS factor extraction</strong>, yielding low-dimensional representations $\mathbf{F}_X$ and $\mathbf{F}_Y$ that maximally covary</li>
-<li><strong>Models joint dynamics</strong> via <strong>VAR-based DFM</strong> with automatic lag selection, stability checks, and robust HC inference</li>
-<li><strong>Estimates mean-reversion</strong> via <strong>Factor-OU models</strong> in Stan (or AR(1) fallback), yielding posteriors on $\phi$, half-lives, and cross-factor coupling $\beta$</li>
-<li><strong>Tests convergence formally</strong> through unit-root tests, Johansen cointegration, and credible interval checks on $\kappa = 1 - \phi$</li>
-<li><strong>Validates robustness</strong> via permutation tests, rotation null tests, jackknife, and reweighting sensitivity</li>
-</ol>
-<p><strong>What we did <em>not</em> find in the literature.</strong> We did not find a prior, named methodology that (i) uses <strong>PLS to extract convergence-relevant factors</strong> from two high-dimensional systems, (ii) estimates a <strong>Factor-OU model with cross-system coupling</strong> via Bayesian MCMC, and (iii) provides an <strong>integrated test suite</strong> combining formal convergence tests with robustness validation. There are adjacent traditions, but each misses at least one piece:</p>
-<ul>
-<li>
-<p><strong>Standard Dynamic Factor Models</strong> (Stock &amp; Watson, 2002; Bai &amp; Ng, 2008). These extract factors from a <strong>single panel</strong> and model their AR dynamics. They do not test for <strong>convergence between two systems</strong> nor estimate <strong>cross-factor coupling</strong> parameters. Our DFM module extends this by modeling <strong>joint</strong> $(\mathbf{F}_X, \mathbf{F}_Y)$ dynamics and testing for off-diagonal transmission.</p>
-</li>
-<li>
-<p><strong>Cointegration tests</strong> (Engle-Granger, 1987; Johansen, 1991). These test for long-run equilibrium relationships but assume <strong>known cointegrating vectors</strong> or <strong>small system dimension</strong>. Johansen's trace test becomes unreliable for $K &gt; 5$ and doesn't directly estimate <strong>convergence speeds</strong>. Our Factor-OU approach provides explicit half-life estimates with credible intervals.</p>
-</li>
-<li>
-<p><strong>Beta-convergence regressions</strong> (Barro &amp; Sala-i-Martin, 1992). The classic $\Delta y_t = \alpha + \beta y_{t-1} + \varepsilon$ tests for mean-reversion but is <strong>univariate</strong> and doesn't account for <strong>latent factor structure</strong> or <strong>cross-system dynamics</strong>. Our framework nests this as a special case while allowing multivariate, factor-based convergence.</p>
-</li>
-<li>
-<p><strong>Panel unit root tests</strong> (Levin-Lin-Chu, Im-Pesaran-Shin). These pool cross-sectional units to test for unit roots but don't model <strong>cross-section dependence through factors</strong> or test <strong>convergence to a reference system</strong>. Our approach explicitly models the factor structure that generates cross-section dependence.</p>
-</li>
-<li>
-<p><strong>Continuous-time econometrics</strong> (Phillips, 1991; Yu, 2014). OU processes are well-studied but typically applied to <strong>univariate</strong> series or <strong>uncoupled multivariate</strong> systems. We extend to <strong>cross-system coupling</strong> where $Y$'s mean-reversion depends on deviations in $X$.</p>
-</li>
-</ul>
-<p><strong>Takeaway.</strong> To our knowledge, the package provides a <strong>new, integrated</strong> approach to the "multi-system convergence" problem: it uses <strong>PLS factor extraction</strong> to handle dimensionality, <strong>Factor-OU with cross-coupling</strong> to parameterize convergence, <strong>Bayesian MCMC</strong> for inference, and a <strong>comprehensive test suite</strong> for validation. This combination distinguishes it from standard DFM, cointegration tests, beta-convergence, and panel unit root methods.</p>
-<h3>4.3. References</h3>
+<p><strong>Convergence Evidence</strong>: If $\boldsymbol{\kappa}_Y \in (0, 1)$ (equivalently $\boldsymbol{\phi}_Y \in (0, 1)$) and the 95% credible interval lies entirely within this range, we have strong Bayesian evidence for mean-reversion.</p>
+<h3>4.2. Positioning Relative to Existing Methods</h3>
+<p>We did not find a prior methodology that combines: (i) <strong>PLS to extract convergence-relevant factors</strong> from two high-dimensional systems, (ii) <strong>Factor-OU with cross-system coupling</strong> via Bayesian MCMC, and (iii) an <strong>integrated test suite</strong> for validation. Adjacent traditions each miss at least one piece:</p>
+
+Method | Limitation
+-- | --
+Standard DFM (Stock & Watson, 2002; Bai & Ng, 2008) | Single panel; no cross-system coupling
+Cointegration tests (Engle-Granger, Johansen) | Assumes known vectors or small $K$; no convergence speeds
+Beta-convergence (Barro & Sala-i-Martin, 1992) | Univariate; ignores factor structure
+Panel unit root tests (LLC, IPS) | No factor-based cross-section dependence
+Continuous-time OU (Phillips, Yu) | Univariate or uncoupled systems
+
+
+<h2>12. References</h2>
 <p>Bai, J., &amp; Ng, S. (2008). Large Dimensional Factor Analysis. <em>Foundations and Trends in Econometrics</em>, 3(2), 89–163.</p>
 <p>Barro, R. J., &amp; Sala-i-Martin, X. (1992). Convergence. <em>Journal of Political Economy</em>, 100(2), 223–251.</p>
 <p>Engle, R. F., &amp; Granger, C. W. J. (1987). Co-integration and Error Correction: Representation, Estimation, and Testing. <em>Econometrica</em>, 55(2), 251–276.</p>
@@ -111,105 +94,6 @@ $$</p>
 <p>Phillips, P. C. B. (1991). Optimal Inference in Cointegrated Systems. <em>Econometrica</em>, 59(2), 283–306.</p>
 <p>Stock, J. H., &amp; Watson, M. W. (2002). Forecasting Using Principal Components from a Large Number of Predictors. <em>Journal of the American Statistical Association</em>, 97(460), 1167–1179.</p>
 <p>Uhlenbeck, G. E., &amp; Ornstein, L. S. (1930). On the Theory of the Brownian Motion. <em>Physical Review</em>, 36(5), 823–841.</p>
-<h4>4.3.1. Notes on Scope and Claims</h4>
-<ul>
-<li>
-<p><strong>On novelty.</strong> Because adjacent areas are vast, we phrase novelty as <strong>"to our knowledge, we did not find …"</strong> rather than an absolute first. The distinctive combination here is: <strong>(i)</strong> PLS-based <strong>factor extraction for two systems</strong>, <strong>(ii)</strong> <strong>Factor-OU with cross-coupling</strong> estimated via Bayesian MCMC, and <strong>(iii)</strong> an <strong>integrated convergence test suite</strong> with robustness validation.</p>
-</li>
-<li>
-<p><strong>On economic applications.</strong> The primary application is testing the Labor Theory of Value hypothesis—whether market prices converge to labor-value prices across sectors. However, the framework generalizes to any two-system convergence question (regional convergence, price-cost convergence, etc.).</p>
-</li>
-</ul>
-<h2>5. Economic Applications</h2>
-<h3>5.1. Testing the Labor Theory of Value</h3>
-<p>This package enables rigorous testing of fundamental economic hypotheses:</p>
-<ul>
-<li><strong>Do market prices converge to labor values?</strong> Test whether sectoral market prices exhibit mean-reversion toward embodied labor costs</li>
-<li><strong>What is the speed of convergence?</strong> Quantify half-lives: how many periods for 50% adjustment?</li>
-<li><strong>Is convergence robust?</strong> Validate findings through permutation, rotation, and sensitivity tests</li>
-</ul>
-<p>These are questions that have been debated for centuries but couldn't be tested rigorously with existing tools. The package provides the first formal statistical framework for this class of hypotheses.</p>
-<h3>5.2. Sectoral Price Dynamics</h3>
-<p>By integrating with <strong>Bayesian CPI disaggregation</strong>, the package enables:</p>
-<ul>
-<li><strong>Disaggregate CPI by economic sector</strong> using uncertain intermediary weights</li>
-<li><strong>Compare disaggregated prices</strong> to sectoral fundamentals</li>
-<li><strong>Test for sector-specific convergence patterns</strong></li>
-</ul>
-<h3>5.3. Regional Economic Convergence</h3>
-<p>The framework applies to classic regional convergence questions:</p>
-<ul>
-<li><strong>Do poor regions catch up to rich regions?</strong> (Barro-style convergence)</li>
-<li><strong>At what speed does convergence occur?</strong></li>
-<li><strong>Is convergence conditional on structural factors?</strong></li>
-</ul>
-<h2>6. Applications Beyond Traditional Economics</h2>
-<p>The framework generalizes to any domain with the <strong>multi-system convergence problem</strong>:</p>
-<h3>6.1. Finance</h3>
-<p>Test whether asset prices converge to fundamental values. Estimate mean-reversion speeds for pairs trading strategies. Validate market efficiency hypotheses with rigorous half-life estimation.</p>
-<h3>6.2. Macroeconomic Forecasting</h3>
-<p>Model the joint dynamics of leading and lagging indicators. Test whether survey expectations converge to realized outcomes. Quantify forecast error mean-reversion.</p>
-<h3>6.3. Environmental Economics</h3>
-<p>Test whether pollution levels converge toward regulatory targets. Estimate adjustment speeds to environmental policy shocks. Validate sustainability convergence across regions.</p>
-<h3>6.4. Health Economics</h3>
-<p>Analyze whether regional health outcomes converge to national benchmarks. Test effectiveness of health policy interventions through convergence speed. Study healthcare cost convergence across providers.</p>
-<h2>7. Technical Approach</h2>
-<h3>7.1. Core Algorithm</h3>
-<pre><code class="language-r"># 1. Diagnose and prepare data
-data_clean &lt;- diagnose_data(X_matrix, Y_matrix)
-
-# 2. Extract factors via PLS with optimal component selection
-selection &lt;- select_optimal_components_safe(X, Y, max_comp = 5)
-factors &lt;- extract_pls_factors(selection)
-
-# 3. Estimate Dynamic Factor Model
-dfm_result &lt;- estimate_DFM(factors_data, p = 2, compute_oos = TRUE, hc_type = "HC3")
-
-# 4. Estimate Factor Ornstein-Uhlenbeck model (Stan or fallback)
-ou_result &lt;- estimate_factor_OU(factors_data, chains = 4, iter = 2000)
-
-# 5. Run formal convergence tests
-convergence_tests &lt;- list(
-  unit_root = test_longrun_error(factors_data, ou_result),
-  cointegration = test_cointegration_control(factors_data, max_lag = 4),
-  ou_posteriors = extract_ou_posteriors(ou_result, confidence = 0.95)
-)
-
-# 6. Validate robustness
-robustness &lt;- run_convergence_robustness_tests(results, X_matrix, Y_matrix)
-</code></pre>
-<h3>7.2. Model Components</h3>
-<h4>Dynamic Factor Model (DFM)</h4>
-<ul>
-<li><strong>VAR estimation</strong> on joint factor space with automatic lag selection via BIC/AIC</li>
-<li><strong>Stability diagnostics</strong>: Eigenvalue modulus checks, Portmanteau tests for serial correlation</li>
-<li><strong>Robust inference</strong>: HC0–HC4 heteroskedasticity-consistent standard errors</li>
-<li><strong>Out-of-sample evaluation</strong>: Expanding window forecast RMSE</li>
-</ul>
-<h4>Factor Ornstein-Uhlenbeck</h4>
-<ul>
-<li><strong>Stan backend</strong> (cmdstanr or rstan) for full Bayesian inference</li>
-<li><strong>Discrete AR(1) fallback</strong> when Stan unavailable</li>
-<li><strong>Key parameters</strong>:
-<ul>
-<li>$\phi_X, \phi_Y$: Autoregressive coefficients (mean-reversion speed)</li>
-<li>$\mu_X, \mu_Y$: Long-run means</li>
-<li>$\beta$: Cross-factor coupling matrix (convergence channel)</li>
-<li>$\sigma_X, \sigma_Y$: Innovation volatilities</li>
-</ul>
-</li>
-<li><strong>Derived quantities</strong>: Half-lives, coupling strength, pseudo-$R^2$</li>
-</ul>
-<h3>7.3. Convergence Tests</h3>
-
-Test | Hypothesis | Method
--- | -- | --
-Unit Root (ADF, PP) | $H_0$: Equilibrium errors have unit root | Augmented Dickey-Fuller, Phillips-Perron
-Johansen Cointegration | $H_0$: No cointegrating relations | Trace and eigenvalue tests
-OU Posteriors | $H_0$: $\kappa \notin (0,1)$ | 95% credible interval on $1 - \phi$
-Half-life Bounds | $H_0$: Convergence too slow | Median half-life < threshold
-
-
 <h2>13. Contributing</h2>
 <p>We welcome contributions! For contributions, contact via <a href="mailto:isadore.nabi@pm.me">isadore.nabi@pm.me</a></p>
 <h3>13.1. Development Guidelines</h3>
@@ -230,10 +114,8 @@ Half-life Bounds | $H_0$: Convergence too slow | Median half-life < threshold
 </code></pre>
 <h2>15. License</h2>
 <p>MIT License - see <a href="https://claude.ai/chat/LICENSE">LICENSE</a> file for details.</p>
-<h2>Author</h2>
-<p><strong>José Mauricio Gómez Julián</strong><br>
-2025</p>
-<hr></body></html><!--EndFragment-->
+<hr>
+<p><strong>Author:</strong> José Mauricio Gómez Julián, 2025</p></body></html><!--EndFragment-->
 </body>
 </html># Extended Description for convergenceDFM Package
 
@@ -286,7 +168,6 @@ This enables:
 - **Transparent uncertainty propagation** through Bayesian posteriors
 - **Robustness verification** through multiple diagnostic tests
 
-
 ### 4.1. Mathematical Framework
 
 #### 4.1.1. Factor Extraction via PLS
@@ -335,86 +216,45 @@ where $\boldsymbol{\phi} = e^{-\boldsymbol{\kappa}}$, and $\boldsymbol{\beta}$ c
 
 **Convergence Evidence**: If $\boldsymbol{\kappa}_Y \in (0, 1)$ (equivalently $\boldsymbol{\phi}_Y \in (0, 1)$) and the 95% credible interval lies entirely within this range, we have strong Bayesian evidence for mean-reversion.
 
+### 4.2. Positioning Relative to Existing Methods
 
-### 4.2. Summary of Related Methods and Where This Package Fits
+We did not find a prior methodology that combines: (i) **PLS to extract convergence-relevant factors** from two high-dimensional systems, (ii) **Factor-OU with cross-system coupling** via Bayesian MCMC, and (iii) an **integrated test suite** for validation. Adjacent traditions each miss at least one piece:
 
-**Problem.** You want to test whether an **observed system** $Y_{t,k}$ (e.g., market prices by sector) **converges** toward a **reference system** $X_{t,k}$ (e.g., theoretical equilibrium prices), where both are **high-dimensional** ($K \gg 5$) and exhibit **latent common dynamics**. The challenge is **testing convergence formally** while **controlling dimensionality** and **quantifying uncertainty**.
+| Method | Limitation |
+|--------|------------|
+| **Standard DFM** (Stock & Watson, 2002; Bai & Ng, 2008) | Single panel; no cross-system coupling |
+| **Cointegration tests** (Engle-Granger, Johansen) | Assumes known vectors or small $K$; no convergence speeds |
+| **Beta-convergence** (Barro & Sala-i-Martin, 1992) | Univariate; ignores factor structure |
+| **Panel unit root tests** (LLC, IPS) | No factor-based cross-section dependence |
+| **Continuous-time OU** (Phillips, Yu) | Univariate or uncoupled systems |
 
-**What this package does.** The package:
-
-1. **Reduces dimensionality** via **PLS factor extraction**, yielding low-dimensional representations $\mathbf{F}_X$ and $\mathbf{F}_Y$ that maximally covary
-2. **Models joint dynamics** via **VAR-based DFM** with automatic lag selection, stability checks, and robust HC inference
-3. **Estimates mean-reversion** via **Factor-OU models** in Stan (or AR(1) fallback), yielding posteriors on $\phi$, half-lives, and cross-factor coupling $\beta$
-4. **Tests convergence formally** through unit-root tests, Johansen cointegration, and credible interval checks on $\kappa = 1 - \phi$
-5. **Validates robustness** via permutation tests, rotation null tests, jackknife, and reweighting sensitivity
-
-**What we did *not* find in the literature.** We did not find a prior, named methodology that (i) uses **PLS to extract convergence-relevant factors** from two high-dimensional systems, (ii) estimates a **Factor-OU model with cross-system coupling** via Bayesian MCMC, and (iii) provides an **integrated test suite** combining formal convergence tests with robustness validation. There are adjacent traditions, but each misses at least one piece:
-
-* **Standard Dynamic Factor Models** (Stock & Watson, 2002; Bai & Ng, 2008). These extract factors from a **single panel** and model their AR dynamics. They do not test for **convergence between two systems** nor estimate **cross-factor coupling** parameters. Our DFM module extends this by modeling **joint** $(\mathbf{F}_X, \mathbf{F}_Y)$ dynamics and testing for off-diagonal transmission.
-
-* **Cointegration tests** (Engle-Granger, 1987; Johansen, 1991). These test for long-run equilibrium relationships but assume **known cointegrating vectors** or **small system dimension**. Johansen's trace test becomes unreliable for $K > 5$ and doesn't directly estimate **convergence speeds**. Our Factor-OU approach provides explicit half-life estimates with credible intervals.
-
-* **Beta-convergence regressions** (Barro & Sala-i-Martin, 1992). The classic $\Delta y_t = \alpha + \beta y_{t-1} + \varepsilon$ tests for mean-reversion but is **univariate** and doesn't account for **latent factor structure** or **cross-system dynamics**. Our framework nests this as a special case while allowing multivariate, factor-based convergence.
-
-* **Panel unit root tests** (Levin-Lin-Chu, Im-Pesaran-Shin). These pool cross-sectional units to test for unit roots but don't model **cross-section dependence through factors** or test **convergence to a reference system**. Our approach explicitly models the factor structure that generates cross-section dependence.
-
-* **Continuous-time econometrics** (Phillips, 1991; Yu, 2014). OU processes are well-studied but typically applied to **univariate** series or **uncoupled multivariate** systems. We extend to **cross-system coupling** where $Y$'s mean-reversion depends on deviations in $X$.
-
-**Takeaway.** To our knowledge, the package provides a **new, integrated** approach to the "multi-system convergence" problem: it uses **PLS factor extraction** to handle dimensionality, **Factor-OU with cross-coupling** to parameterize convergence, **Bayesian MCMC** for inference, and a **comprehensive test suite** for validation. This combination distinguishes it from standard DFM, cointegration tests, beta-convergence, and panel unit root methods.
-
-
-### 4.3. References
-
-Bai, J., & Ng, S. (2008). Large Dimensional Factor Analysis. *Foundations and Trends in Econometrics*, 3(2), 89–163.
-
-Barro, R. J., & Sala-i-Martin, X. (1992). Convergence. *Journal of Political Economy*, 100(2), 223–251.
-
-Engle, R. F., & Granger, C. W. J. (1987). Co-integration and Error Correction: Representation, Estimation, and Testing. *Econometrica*, 55(2), 251–276.
-
-Johansen, S. (1991). Estimation and Hypothesis Testing of Cointegration Vectors in Gaussian Vector Autoregressive Models. *Econometrica*, 59(6), 1551–1580.
-
-Phillips, P. C. B. (1991). Optimal Inference in Cointegrated Systems. *Econometrica*, 59(2), 283–306.
-
-Stock, J. H., & Watson, M. W. (2002). Forecasting Using Principal Components from a Large Number of Predictors. *Journal of the American Statistical Association*, 97(460), 1167–1179.
-
-Uhlenbeck, G. E., & Ornstein, L. S. (1930). On the Theory of the Brownian Motion. *Physical Review*, 36(5), 823–841.
-
-
-#### 4.3.1. Notes on Scope and Claims
-
-* **On novelty.** Because adjacent areas are vast, we phrase novelty as **"to our knowledge, we did not find …"** rather than an absolute first. The distinctive combination here is: **(i)** PLS-based **factor extraction for two systems**, **(ii)** **Factor-OU with cross-coupling** estimated via Bayesian MCMC, and **(iii)** an **integrated convergence test suite** with robustness validation.
-
-* **On economic applications.** The primary application is testing the Labor Theory of Value hypothesis—whether market prices converge to labor-value prices across sectors. However, the framework generalizes to any two-system convergence question (regional convergence, price-cost convergence, etc.).
-
+**Novelty claim**: We phrase this as *"to our knowledge, we did not find…"* given the vast adjacent literature.
 
 ## 5. Economic Applications
 
 ### 5.1. Testing the Labor Theory of Value
 
-This package enables rigorous testing of fundamental economic hypotheses:
+The primary application is testing whether market prices converge to labor-value prices:
 
-- **Do market prices converge to labor values?** Test whether sectoral market prices exhibit mean-reversion toward embodied labor costs
-- **What is the speed of convergence?** Quantify half-lives: how many periods for 50% adjustment?
-- **Is convergence robust?** Validate findings through permutation, rotation, and sensitivity tests
-
-These are questions that have been debated for centuries but couldn't be tested rigorously with existing tools. The package provides the first formal statistical framework for this class of hypotheses.
+- **Do market prices converge to labor values?** Test mean-reversion toward embodied labor costs
+- **What is the speed of convergence?** Quantify half-lives
+- **Is convergence robust?** Validate through permutation, rotation, and sensitivity tests
 
 ### 5.2. Sectoral Price Dynamics
 
 By integrating with **Bayesian CPI disaggregation**, the package enables:
 
-- **Disaggregate CPI by economic sector** using uncertain intermediary weights
-- **Compare disaggregated prices** to sectoral fundamentals
-- **Test for sector-specific convergence patterns**
+- Disaggregate CPI by economic sector using uncertain intermediary weights
+- Compare disaggregated prices to sectoral fundamentals
+- Test for sector-specific convergence patterns
 
 ### 5.3. Regional Economic Convergence
 
 The framework applies to classic regional convergence questions:
 
-- **Do poor regions catch up to rich regions?** (Barro-style convergence)
-- **At what speed does convergence occur?**
-- **Is convergence conditional on structural factors?**
-
+- Do poor regions catch up to rich regions? (Barro-style convergence)
+- At what speed does convergence occur?
+- Is convergence conditional on structural factors?
 
 ## 6. Applications Beyond Traditional Economics
 
@@ -431,7 +271,6 @@ Test whether pollution levels converge toward regulatory targets. Estimate adjus
 
 ### 6.4. Health Economics
 Analyze whether regional health outcomes converge to national benchmarks. Test effectiveness of health policy interventions through convergence speed. Study healthcare cost convergence across providers.
-
 
 ## 7. Technical Approach
 
@@ -499,12 +338,11 @@ robustness <- run_convergence_robustness_tests(results, X_matrix, Y_matrix)
 | Reweighting | Prior sensitivity | Alternative sectoral weights |
 | Sensitivity Analysis | Weighting scheme robustness | Multiple aggregation schemes |
 
-
 ### 7.5. Key Metrics
 
 #### Convergence Index
 Geometric mean of:
-- **Kappa score**: $\text{score} = \mathbb{1}[\kappa_{95\%CI} \subset (0,1)]$
+- **Kappa score**: score = 𝟙[κ₉₅%CI ⊂ (0,1)]
 - **Cointegration score**: $\min(n_{coint} / (n_{vars} - 1), 1)$
 - **Half-life score**: Sigmoid transform of median half-life
 
@@ -518,13 +356,13 @@ Geometric mean of:
 $$\text{Global} = \sqrt{\text{Convergence} \times \text{Robustness}}$$
 
 **Interpretation**:
+
 | Global Index | Verdict |
 |--------------|---------|
 | > 0.7 | Very strong evidence |
 | 0.6–0.7 | Solid evidence |
 | 0.5–0.6 | Moderate evidence |
 | < 0.5 | Insufficient evidence |
-
 
 ## 8. Installation
 
@@ -552,7 +390,6 @@ install.packages("rstan")
 - `cmdstanr` or `rstan`: Bayesian OU estimation
 - `urca`: Unit root and cointegration tests
 - `zoo`: Time series utilities
-
 
 ## 9. Quick Start
 
@@ -610,18 +447,34 @@ robustness <- run_convergence_robustness_tests(
 )
 ```
 
+## 10. Interpretation Guide
 
-## 10. Real-World Impact
+### 10.1. Half-Lives
 
-By providing the first rigorous framework for multi-system convergence testing, this package opens new analytical frontiers:
+| Half-life (periods) | Interpretation |
+|---------------------|----------------|
+| < 2 | Very fast convergence |
+| 2–5 | Fast convergence |
+| 5–10 | Moderate convergence |
+| 10–20 | Slow convergence |
+| > 20 | Very slow / no convergence |
 
-- **Heterodox economists** can formally test the Labor Theory of Value with modern econometric tools
-- **Policy analysts** can quantify convergence speeds for regional development programs
-- **Financial researchers** can estimate mean-reversion parameters for trading strategies
-- **Macroeconomists** can validate structural models against observed dynamics
+### 10.2. Coupling Strength ($\|\beta\|_F$)
 
-The framework's generality means it applies wherever you need to test whether one high-dimensional system converges toward another—from price theory to regional economics to environmental policy.
+| Coupling | Interpretation |
+|----------|----------------|
+| > 0.5 | Strong X→Y transmission |
+| 0.2–0.5 | Moderate transmission |
+| < 0.2 | Weak transmission |
 
+### 10.3. Test p-values
+
+| p-value | Interpretation |
+|---------|----------------|
+| < 0.01 | Very strong evidence against null |
+| 0.01–0.05 | Strong evidence |
+| 0.05–0.10 | Moderate evidence |
+| > 0.10 | Insufficient evidence |
 
 ## 11. Documentation
 
@@ -642,36 +495,21 @@ The framework's generality means it applies wherever you need to test whether on
 | `rotation_null_test()` | Factor space rotation null |
 | `visualize_factor_dynamics()` | Visualization utilities |
 
+## 12. References
 
-## 12. Interpretation Guide
+Bai, J., & Ng, S. (2008). Large Dimensional Factor Analysis. *Foundations and Trends in Econometrics*, 3(2), 89–163.
 
-### 12.1. Half-Lives
+Barro, R. J., & Sala-i-Martin, X. (1992). Convergence. *Journal of Political Economy*, 100(2), 223–251.
 
-| Half-life (periods) | Interpretation |
-|---------------------|----------------|
-| < 2 | Very fast convergence |
-| 2–5 | Fast convergence |
-| 5–10 | Moderate convergence |
-| 10–20 | Slow convergence |
-| > 20 | Very slow / no convergence |
+Engle, R. F., & Granger, C. W. J. (1987). Co-integration and Error Correction: Representation, Estimation, and Testing. *Econometrica*, 55(2), 251–276.
 
-### 12.2. Coupling Strength ($\|\beta\|_F$)
+Johansen, S. (1991). Estimation and Hypothesis Testing of Cointegration Vectors in Gaussian Vector Autoregressive Models. *Econometrica*, 59(6), 1551–1580.
 
-| Coupling | Interpretation |
-|----------|----------------|
-| > 0.5 | Strong X→Y transmission |
-| 0.2–0.5 | Moderate transmission |
-| < 0.2 | Weak transmission |
+Phillips, P. C. B. (1991). Optimal Inference in Cointegrated Systems. *Econometrica*, 59(2), 283–306.
 
-### 12.3. Test p-values
+Stock, J. H., & Watson, M. W. (2002). Forecasting Using Principal Components from a Large Number of Predictors. *Journal of the American Statistical Association*, 97(460), 1167–1179.
 
-| p-value | Interpretation |
-|---------|----------------|
-| < 0.01 | Very strong evidence against null |
-| 0.01–0.05 | Strong evidence |
-| 0.05–0.10 | Moderate evidence |
-| > 0.10 | Insufficient evidence |
-
+Uhlenbeck, G. E., & Ornstein, L. S. (1930). On the Theory of the Brownian Motion. *Physical Review*, 36(5), 823–841.
 
 ## 13. Contributing
 
@@ -683,7 +521,6 @@ We welcome contributions! For contributions, contact via [[isadore.nabi@pm.me](m
 - Document all exported functions with roxygen2
 - Include unit tests for new functionality
 - Update vignettes for user-facing changes
-
 
 ## 14. Citation
 
@@ -698,15 +535,10 @@ If you use convergenceDFM in your research, please cite:
 }
 ```
 
-
 ## 15. License
 
 MIT License - see [[LICENSE](https://claude.ai/chat/LICENSE)](LICENSE) file for details.
 
-
-## Author
-
-**José Mauricio Gómez Julián**  
-2025
-
 ---
+
+**Author:** José Mauricio Gómez Julián, 2025
