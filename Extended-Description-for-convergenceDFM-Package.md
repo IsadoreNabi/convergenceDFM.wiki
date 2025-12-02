@@ -1,6 +1,5 @@
 <html>
 <body>
-<!--StartFragment--><html><head></head><body><h1>Extended Description for convergenceDFM Package</h1>
 <h2>1. Overview</h2>
 <p>convergenceDFM is an R package that solves a fundamental problem in economic dynamics: <strong>formally testing whether two high-dimensional economic systems converge toward a common equilibrium through latent factor structures</strong>.</p>
 <p>At its core, the package addresses situations where you need to determine if disaggregated economic variables (e.g., sectoral prices, regional outputs) exhibit mean-reversion toward each other—a question central to economic theory but notoriously difficult to answer with standard tools. The solution combines dimension reduction, state-space modeling, and Bayesian inference to deliver rigorous convergence tests with full uncertainty quantification.</p>
