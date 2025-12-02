@@ -24,7 +24,7 @@
 <ol>
 <li><strong>Extracts latent factors</strong> from $X$ and $Y$ via Partial Least Squares (PLS), maximizing covariance between factor spaces</li>
 <li><strong>Estimates Dynamic Factor Models (DFM)</strong> via VAR on the joint factor space with robust inference</li>
-<li><strong>Fits Factor Ornstein-Uhlenbeck processes</strong> to quantify mean-reversion speeds and cross-factor coupling via Bayesian MCMC</li>
+<li><strong>Fits Factor Ornstein-Uhlenbeck linear processes</strong> to quantify mean-reversion speeds and cross-factor coupling via Bayesian MCMC</li>
 <li><strong>Tests convergence formally</strong> through unit-root tests on equilibrium errors, Johansen cointegration, and half-life bounds</li>
 <li><strong>Validates robustness</strong> through permutation tests, rotation null tests, jackknife, and reweighting sensitivity</li>
 </ol>
