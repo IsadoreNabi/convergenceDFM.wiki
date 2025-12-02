@@ -3,12 +3,12 @@
 <!--StartFragment--><html><head></head><body><h1>Extended Description for convergenceDFM Package</h1>
 <h2>1. Overview</h2>
 <p>convergenceDFM is an R package that solves a fundamental problem in economic dynamics: <strong>formally testing whether two high-dimensional economic systems converge toward a common equilibrium through latent factor structures</strong>.</p>
-<p>At its core, the package addresses situations where you need to determine if disaggregated economic variables (e.g., sectoral prices, regional outputs) exhibit mean-reversion toward each other—a question central to economic theory but notoriously difficult to answer with standard tools. The solution combines dimension reduction, state-space modeling, and Bayesian inference to deliver rigorous convergence tests with full uncertainty quantification.</p>
+<p>At its core, the package addresses situations where you need to determine if disaggregated economic variables (_e.g._, sectoral prices, regional outputs) exhibit mean-reversion toward each other—a question central to economic theory but notoriously difficult to answer with standard tools. The solution combines dimension reduction, state-space modeling, and Bayesian inference to deliver rigorous convergence tests with full uncertainty quantification.</p>
 <h2>2. The Problem</h2>
 <p>Economic convergence questions arise across many domains:</p>
 <ul>
-<li><strong>Variable $X$</strong>: A set of theoretical or fundamental values (e.g., labor-value prices, long-run equilibrium prices)</li>
-<li><strong>Variable $Y$</strong>: A set of observed market outcomes (e.g., market prices, CPI by sector)</li>
+<li><strong>Variable $X$</strong>: A set of theoretical or fundamental values (_e.g._, labor-value prices, long-run equilibrium prices)</li>
+<li><strong>Variable $Y$</strong>: A set of observed market outcomes (_e.g._, market prices, CPI by sector)</li>
 <li><strong>Latent Dynamics</strong>: Unobserved common factors driving both $X$ and $Y$ over time</li>
 </ul>
 <p>The challenge: How do you determine whether $Y$ systematically reverts toward $X$ when both are high-dimensional, noisy, and driven by latent dynamics?</p>
@@ -123,14 +123,14 @@ Continuous-time OU (Phillips, Yu) | Univariate or uncoupled systems
 
 convergenceDFM is an R package that solves a fundamental problem in economic dynamics: **formally testing whether two high-dimensional economic systems converge toward a common equilibrium through latent factor structures**.
 
-At its core, the package addresses situations where you need to determine if disaggregated economic variables (e.g., sectoral prices, regional outputs) exhibit mean-reversion toward each other—a question central to economic theory but notoriously difficult to answer with standard tools. The solution combines dimension reduction, state-space modeling, and Bayesian inference to deliver rigorous convergence tests with full uncertainty quantification.
+At its core, the package addresses situations where you need to determine if disaggregated economic variables (_e.g._, sectoral prices, regional outputs) exhibit mean-reversion toward each other—a question central to economic theory but notoriously difficult to answer with standard tools. The solution combines dimension reduction, state-space modeling, and Bayesian inference to deliver rigorous convergence tests with full uncertainty quantification.
 
 ## 2. The Problem
 
 Economic convergence questions arise across many domains:
 
-- **Variable $X$**: A set of theoretical or fundamental values (e.g., labor-value prices, long-run equilibrium prices)
-- **Variable $Y$**: A set of observed market outcomes (e.g., market prices, CPI by sector)
+- **Variable $X$**: A set of theoretical or fundamental values (_e.g._, labor-value prices, long-run equilibrium prices)
+- **Variable $Y$**: A set of observed market outcomes (_e.g._, market prices, CPI by sector)
 - **Latent Dynamics**: Unobserved common factors driving both $X$ and $Y$ over time
 
 The challenge: How do you determine whether $Y$ systematically reverts toward $X$ when both are high-dimensional, noisy, and driven by latent dynamics?
