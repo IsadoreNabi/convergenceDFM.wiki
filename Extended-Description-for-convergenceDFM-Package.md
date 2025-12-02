@@ -72,7 +72,7 @@ $$</p>
 \mathbf{F}_{Y,t} = \boldsymbol{\mu}_Y + \boldsymbol{\phi}<em>Y \odot (\mathbf{F}</em>{Y,t-1} - \boldsymbol{\mu}<em>Y) + \boldsymbol{\beta} (\mathbf{F}</em>{X,t-1} - \boldsymbol{\mu}_X) + \boldsymbol{\sigma}<em>Y \odot \boldsymbol{\eta}</em>{Y,t}
 $$</p>
 <p>where $\boldsymbol{\phi} = e^{-\boldsymbol{\kappa}}$, and $\boldsymbol{\beta}$ captures the <strong>cross-factor coupling</strong> (convergence channel).</p>
-<p><strong>Convergence Evidence</strong>: If $\boldsymbol{\kappa}_Y \in (0, 1)$ (equivalently $\boldsymbol{\phi}_Y \in (0, 1)$) and the 95% credible interval lies entirely within this range, we have strong Bayesian evidence for mean-reversion.</p>
+<p><strong>Convergence Evidence</strong>: If $\boldsymbol{\kappa}_Y \in (0, 1)$ (equivalently $$\boldsymbol{\phi}_Y \in (0, 1)$$) and the 95% credible interval lies entirely within this range, we have strong Bayesian evidence for mean-reversion.</p>
 <h3>4.2. Summary of Related Methods and Where This Package Fits</h3>
 <p><strong>Problem.</strong> You want to test whether an <strong>observed system</strong> $Y_{t,k}$ (e.g., market prices by sector) <strong>converges</strong> toward a <strong>reference system</strong> $X_{t,k}$ (e.g., theoretical equilibrium prices), where both are <strong>high-dimensional</strong> ($K \gg 5$) and exhibit <strong>latent common dynamics</strong>. The challenge is <strong>testing convergence formally</strong> while <strong>controlling dimensionality</strong> and <strong>quantifying uncertainty</strong>.</p>
 <p><strong>What this package does.</strong> The package:</p>
