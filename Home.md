@@ -113,7 +113,7 @@ Continuous-time OU (Phillips, Yu) | Univariate or uncoupled systems
 }
 </code></pre>
 <h2>15. License</h2>
-<p>MIT License - see <a href="https://claude.ai/chat/LICENSE">LICENSE</a> file for details.</p>
+<p>MIT License - see <a href="https://mit-license.org/">LICENSE</a> file for details.</p>
 <hr>
 <p><strong>Author:</strong> José Mauricio Gómez Julián, 2025</p></body></html><!--EndFragment-->
 </body>
@@ -537,7 +537,7 @@ If you use convergenceDFM in your research, please cite:
 
 ## 15. License
 
-MIT License - see [[LICENSE](https://claude.ai/chat/LICENSE)](LICENSE) file for details.
+MIT License - see https://mit-license.org/ for details.
 
 ---
 
