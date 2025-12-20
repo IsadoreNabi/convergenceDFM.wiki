@@ -1,123 +1,4 @@
-<html>
-<body>
-<!--StartFragment--><html><head></head><body><h1>Extended Description for convergenceDFM Package</h1>
-<h2>1. Overview</h2>
-<p>convergenceDFM is an R package that solves a fundamental problem in economic dynamics: <strong>formally testing whether two high-dimensional economic systems converge toward a common equilibrium through latent factor structures</strong>.</p>
-<p>At its core, the package addresses situations where you need to determine if disaggregated economic variables (e.g., sectoral prices, regional outputs) exhibit mean-reversion toward each other—a question central to economic theory but notoriously difficult to answer with standard tools. The solution combines dimension reduction, state-space modeling, and Bayesian inference to deliver rigorous convergence tests with full uncertainty quantification.</p>
-<h2>2. The Problem</h2>
-<p>Economic convergence questions arise across many domains:</p>
-<ul>
-<li><strong>Variable $X$</strong>: A set of theoretical or fundamental values (e.g., labor-value prices, long-run equilibrium prices)</li>
-<li><strong>Variable $Y$</strong>: A set of observed market outcomes (e.g., market prices, CPI by sector)</li>
-<li><strong>Latent Dynamics</strong>: Unobserved common factors driving both $X$ and $Y$ over time</li>
-</ul>
-<p>The challenge: How do you determine whether $Y$ systematically reverts toward $X$ when both are high-dimensional, noisy, and driven by latent dynamics?</p>
-<p>Traditional approaches fail because:</p>
-<ol>
-<li><strong>Curse of dimensionality</strong>: Direct VAR on $K$-dimensional series requires $O(K^2 p)$ parameters</li>
-<li><strong>Cointegration tests</strong> assume specific functional forms and struggle with $K &gt; 5$</li>
-<li><strong>Cross-sectional regressions</strong> ignore temporal dynamics</li>
-<li><strong>Standard factor models</strong> don't test for cross-system coupling</li>
-</ol>
-<h2>3. The Solution</h2>
-<p>convergenceDFM implements a principled econometric framework that:</p>
-<ol>
-<li><strong>Extracts latent factors</strong> from $X$ and $Y$ via Partial Least Squares (PLS), maximizing covariance between factor spaces</li>
-<li><strong>Estimates Dynamic Factor Models (DFM)</strong> via VAR on the joint factor space with robust inference</li>
-<li><strong>Fits Factor Ornstein-Uhlenbeck linear processes</strong> to quantify mean-reversion speeds and cross-factor coupling via Bayesian MCMC</li>
-<li><strong>Tests convergence formally</strong> through unit-root tests on equilibrium errors, Johansen cointegration, and half-life bounds</li>
-<li><strong>Validates robustness</strong> through permutation tests, rotation null tests, jackknife, and reweighting sensitivity</li>
-</ol>
-<h2>4. Key Innovation</h2>
-<p><em>This package represents a methodological contribution to econometrics, providing the first integrated framework for testing multi-system convergence through latent factor dynamics with full Bayesian uncertainty quantification.</em></p>
-<p>The package's breakthrough lies in recognizing that:</p>
-<ul>
-<li><strong>PLS factor extraction</strong> yields the optimal low-dimensional representation for detecting cross-system covariance</li>
-<li><strong>Factor-OU models</strong> with cross-equation coupling $\beta$ directly parameterize the convergence hypothesis</li>
-<li><strong>Half-lives</strong> $\tau = \frac{\ln(2)}{\kappa}$ where $\kappa = 1 - \phi$ provide interpretable convergence speeds</li>
-<li><strong>Rotation null tests</strong> on factor spaces provide rigorous significance testing</li>
-</ul>
-<p>This enables:</p>
-<ul>
-<li><strong>Formal hypothesis testing</strong> rather than ad-hoc correlation analysis</li>
-<li><strong>Interpretable parameters</strong> (half-lives in periods, coupling strengths)</li>
-<li><strong>Transparent uncertainty propagation</strong> through Bayesian posteriors</li>
-<li><strong>Robustness verification</strong> through multiple diagnostic tests</li>
-</ul>
-<h3>4.1. Mathematical Framework</h3>
-<h4>4.1.1. Factor Extraction via PLS</h4>
-<p>Given observed matrices $\mathbf{X} \in \mathbb{R}^{T \times K_x}$ and $\mathbf{Y} \in \mathbb{R}^{T \times K_y}$, we extract factors:</p>
-<p>$$
-\mathbf{F}_X = \mathbf{X} \mathbf{W}_X, \quad \mathbf{F}_Y = \mathbf{Y} \mathbf{W}_Y
-$$</p>
-<p>where $\mathbf{W}_X, \mathbf{W}_Y$ maximize $\text{Cov}(\mathbf{F}_X, \mathbf{F}_Y)$ subject to orthonormality constraints. The optimal number of components is selected via cross-validated RMSEP with one-standard-error rule.</p>
-<h4>4.1.2. Dynamic Factor Model</h4>
-<p>The joint factor dynamics follow a VAR($p$):</p>
-<p>$$
-\begin{pmatrix} \mathbf{F}<em>{X,t} \ \mathbf{F}</em>{Y,t} \end{pmatrix} = \mathbf{c} + \sum_{j=1}^{p} \mathbf{A}<em>j \begin{pmatrix} \mathbf{F}</em>{X,t-j} \ \mathbf{F}_{Y,t-j} \end{pmatrix} + \boldsymbol{\varepsilon}_t
-$$</p>
-<p>Stability requires all eigenvalues of the companion matrix to lie inside the unit circle. Half-lives are computed from eigenvalue moduli $\rho_i$ as $\tau_i = \frac{\ln(0.5)}{\ln(\rho_i)}$.</p>
-<h4>4.1.3. Factor Ornstein-Uhlenbeck Model</h4>
-<p>The continuous-time formulation:</p>
-<p>$$
-d\mathbf{F}_{X,t} = \boldsymbol{\kappa}_X (\boldsymbol{\mu}<em>X - \mathbf{F}</em>{X,t}) , dt + \boldsymbol{\Sigma}<em>X , d\mathbf{W}</em>{X,t}
-$$</p>
-<p>$$
-d\mathbf{F}_{Y,t} = \boldsymbol{\kappa}<em>Y (\boldsymbol{\mu}<em>Y - \mathbf{F}</em>{Y,t}) , dt + \boldsymbol{\beta} (\mathbf{F}</em>{X,t} - \boldsymbol{\mu}_X) , dt + \boldsymbol{\Sigma}<em>Y , d\mathbf{W}</em>{Y,t}
-$$</p>
-<p>Discretizing with $\Delta t = 1$:</p>
-<p>$$
-\mathbf{F}_{X,t} = \boldsymbol{\mu}_X + \boldsymbol{\phi}<em>X \odot (\mathbf{F}</em>{X,t-1} - \boldsymbol{\mu}_X) + \boldsymbol{\sigma}<em>X \odot \boldsymbol{\eta}</em>{X,t}
-$$</p>
-<p>$$
-\mathbf{F}_{Y,t} = \boldsymbol{\mu}_Y + \boldsymbol{\phi}<em>Y \odot (\mathbf{F}</em>{Y,t-1} - \boldsymbol{\mu}<em>Y) + \boldsymbol{\beta} (\mathbf{F}</em>{X,t-1} - \boldsymbol{\mu}_X) + \boldsymbol{\sigma}<em>Y \odot \boldsymbol{\eta}</em>{Y,t}
-$$</p>
-<p>where $\boldsymbol{\phi} = e^{-\boldsymbol{\kappa}}$, and $\boldsymbol{\beta}$ captures the <strong>cross-factor coupling</strong> (convergence channel).</p>
-<p><strong>Convergence Evidence</strong>: If $\boldsymbol{\kappa}_Y \in (0, 1)$ (equivalently $\boldsymbol{\phi}_Y \in (0, 1)$) and the 95% credible interval lies entirely within this range, we have strong Bayesian evidence for mean-reversion.</p>
-<h3>4.2. Positioning Relative to Existing Methods</h3>
-<p>We did not find a prior methodology that combines: (i) <strong>PLS to extract convergence-relevant factors</strong> from two high-dimensional systems, (ii) <strong>Factor-OU with cross-system coupling</strong> via Bayesian MCMC, and (iii) an <strong>integrated test suite</strong> for validation. Adjacent traditions each miss at least one piece:</p>
-
-Method | Limitation
--- | --
-Standard DFM (Stock & Watson, 2002; Bai & Ng, 2008) | Single panel; no cross-system coupling
-Cointegration tests (Engle-Granger, Johansen) | Assumes known vectors or small $K$; no convergence speeds
-Beta-convergence (Barro & Sala-i-Martin, 1992) | Univariate; ignores factor structure
-Panel unit root tests (LLC, IPS) | No factor-based cross-section dependence
-Continuous-time OU (Phillips, Yu) | Univariate or uncoupled systems
-
-
-<h2>12. References</h2>
-<p>Bai, J., &amp; Ng, S. (2008). Large Dimensional Factor Analysis. <em>Foundations and Trends in Econometrics</em>, 3(2), 89–163.</p>
-<p>Barro, R. J., &amp; Sala-i-Martin, X. (1992). Convergence. <em>Journal of Political Economy</em>, 100(2), 223–251.</p>
-<p>Engle, R. F., &amp; Granger, C. W. J. (1987). Co-integration and Error Correction: Representation, Estimation, and Testing. <em>Econometrica</em>, 55(2), 251–276.</p>
-<p>Johansen, S. (1991). Estimation and Hypothesis Testing of Cointegration Vectors in Gaussian Vector Autoregressive Models. <em>Econometrica</em>, 59(6), 1551–1580.</p>
-<p>Phillips, P. C. B. (1991). Optimal Inference in Cointegrated Systems. <em>Econometrica</em>, 59(2), 283–306.</p>
-<p>Stock, J. H., &amp; Watson, M. W. (2002). Forecasting Using Principal Components from a Large Number of Predictors. <em>Journal of the American Statistical Association</em>, 97(460), 1167–1179.</p>
-<p>Uhlenbeck, G. E., &amp; Ornstein, L. S. (1930). On the Theory of the Brownian Motion. <em>Physical Review</em>, 36(5), 823–841.</p>
-<h2>13. Contributing</h2>
-<p>We welcome contributions! For contributions, contact via <a href="mailto:isadore.nabi@pm.me">isadore.nabi@pm.me</a></p>
-<h3>13.1. Development Guidelines</h3>
-<ul>
-<li>Follow tidyverse style guide</li>
-<li>Document all exported functions with roxygen2</li>
-<li>Include unit tests for new functionality</li>
-<li>Update vignettes for user-facing changes</li>
-</ul>
-<h2>14. Citation</h2>
-<p>If you use convergenceDFM in your research, please cite:</p>
-<pre><code class="language-bibtex">@software{gomez2025convergence,
-  author = {Gómez Julián, José Mauricio},
-  title = {convergenceDFM: Dynamic Factor Models for Economic Convergence Analysis},
-  year = {2025},
-  url = {https://github.com/IsadoreNabi/convergenceDFM}
-}
-</code></pre>
-<h2>15. License</h2>
-<p>MIT License - see <a href="https://mit-license.org/">LICENSE</a> file for details.</p>
-<hr>
-<p><strong>Author:</strong> José Mauricio Gómez Julián, 2025</p></body></html><!--EndFragment-->
-</body>
-</html># Extended Description for convergenceDFM Package
+# Extended Description for convergenceDFM Package
 
 ## 1. Overview
 
@@ -214,7 +95,7 @@ $$
 
 where $\boldsymbol{\phi} = e^{-\boldsymbol{\kappa}}$, and $\boldsymbol{\beta}$ captures the **cross-factor coupling** (convergence channel).
 
-**Convergence Evidence**: If $\boldsymbol{\kappa}_Y \in (0, 1)$ (equivalently $\boldsymbol{\phi}_Y \in (0, 1)$) and the 95% credible interval lies entirely within this range, we have strong Bayesian evidence for mean-reversion.
+**Convergence Evidence**: If $\boldsymbol{\kappa}_Y \in (0, 1)$ (equivalently $\boldsymbol{\phi}_Y$ ∈ (0, 1)) and the 95% credible interval lies entirely within this range, we have strong Bayesian evidence for mean-reversion.
 
 ### 4.2. Positioning Relative to Existing Methods
 
@@ -537,8 +418,12 @@ If you use convergenceDFM in your research, please cite:
 
 ## 15. License
 
-MIT License - see https://mit-license.org/ for details.
+MIT License - see [[LICENSE](https://mit-license.org/)] file for details.
 
 ---
 
-**Author:** José Mauricio Gómez Julián, 2025
+**Author:** José Mauricio Gómez Julián.
+
+**ORCID:** https://orcid.org/0009-0000-2412-3150.
+
+**Year**: 2025.
