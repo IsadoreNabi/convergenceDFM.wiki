@@ -1,429 +1,390 @@
 # Extended Description for convergenceDFM Package
-
-## 1. Overview
-
-convergenceDFM is an R package that solves a fundamental problem in economic dynamics: **formally testing whether two high-dimensional economic systems converge toward a common equilibrium through latent factor structures**.
-
-At its core, the package addresses situations where you need to determine if disaggregated economic variables (e.g., sectoral prices, regional outputs) exhibit mean-reversion toward each other—a question central to economic theory but notoriously difficult to answer with standard tools. The solution combines dimension reduction, state-space modeling, and Bayesian inference to deliver rigorous convergence tests with full uncertainty quantification.
-
-## 2. The Problem
-
-Economic convergence questions arise across many domains:
-
-- **Variable $X$**: A set of theoretical or fundamental values (e.g., labor-value prices, long-run equilibrium prices)
-- **Variable $Y$**: A set of observed market outcomes (e.g., market prices, CPI by sector)
-- **Latent Dynamics**: Unobserved common factors driving both $X$ and $Y$ over time
-
-The challenge: How do you determine whether $Y$ systematically reverts toward $X$ when both are high-dimensional, noisy, and driven by latent dynamics?
-
-Traditional approaches fail because:
-1. **Curse of dimensionality**: Direct VAR on $K$-dimensional series requires $O(K^2 p)$ parameters
-2. **Cointegration tests** assume specific functional forms and struggle with $K > 5$
-3. **Cross-sectional regressions** ignore temporal dynamics
-4. **Standard factor models** don't test for cross-system coupling
-
-## 3. The Solution
-
-convergenceDFM implements a principled econometric framework that:
-
-1. **Extracts latent factors** from $X$ and $Y$ via Partial Least Squares (PLS), maximizing covariance between factor spaces
-2. **Estimates Dynamic Factor Models (DFM)** via VAR on the joint factor space with robust inference
-3. **Fits Factor Ornstein-Uhlenbeck processes** to quantify mean-reversion speeds and cross-factor coupling via Bayesian MCMC
-4. **Tests convergence formally** through unit-root tests on equilibrium errors, Johansen cointegration, and half-life bounds
-5. **Validates robustness** through permutation tests, rotation null tests, jackknife, and reweighting sensitivity
-
-## 4. Key Innovation
-
-*This package represents a methodological contribution to econometrics, providing the first integrated framework for testing multi-system convergence through latent factor dynamics with full Bayesian uncertainty quantification.*
-
-The package's breakthrough lies in recognizing that:
-
-- **PLS factor extraction** yields the optimal low-dimensional representation for detecting cross-system covariance
-- **Factor-OU models** with cross-equation coupling $\beta$ directly parameterize the convergence hypothesis
-- **Half-lives** $\tau = \frac{\ln(2)}{\kappa}$ where $\kappa = 1 - \phi$ provide interpretable convergence speeds
-- **Rotation null tests** on factor spaces provide rigorous significance testing
-
-This enables:
-- **Formal hypothesis testing** rather than ad-hoc correlation analysis
-- **Interpretable parameters** (half-lives in periods, coupling strengths)
-- **Transparent uncertainty propagation** through Bayesian posteriors
-- **Robustness verification** through multiple diagnostic tests
-
-### 4.1. Mathematical Framework
-
-#### 4.1.1. Factor Extraction via PLS
-
-Given observed matrices $\mathbf{X} \in \mathbb{R}^{T \times K_x}$ and $\mathbf{Y} \in \mathbb{R}^{T \times K_y}$, we extract factors:
-
-$$
-\mathbf{F}_X = \mathbf{X} \mathbf{W}_X, \quad \mathbf{F}_Y = \mathbf{Y} \mathbf{W}_Y
-$$
-
-where $\mathbf{W}_X, \mathbf{W}_Y$ maximize $\text{Cov}(\mathbf{F}_X, \mathbf{F}_Y)$ subject to orthonormality constraints. The optimal number of components is selected via cross-validated RMSEP with one-standard-error rule.
-
-#### 4.1.2. Dynamic Factor Model
-
-The joint factor dynamics follow a VAR($p$):
-
-$$
-\begin{pmatrix} \mathbf{F}_{X,t} \\ \mathbf{F}_{Y,t} \end{pmatrix} = \mathbf{c} + \sum_{j=1}^{p} \mathbf{A}_j \begin{pmatrix} \mathbf{F}_{X,t-j} \\ \mathbf{F}_{Y,t-j} \end{pmatrix} + \boldsymbol{\varepsilon}_t
-$$
-
-Stability requires all eigenvalues of the companion matrix to lie inside the unit circle. Half-lives are computed from eigenvalue moduli $\rho_i$ as $\tau_i = \frac{\ln(0.5)}{\ln(\rho_i)}$.
-
-#### 4.1.3. Factor Ornstein-Uhlenbeck Model
-
-The continuous-time formulation:
-
-$$
-d\mathbf{F}_{X,t} = \boldsymbol{\kappa}_X (\boldsymbol{\mu}_X - \mathbf{F}_{X,t}) \, dt + \boldsymbol{\Sigma}_X \, d\mathbf{W}_{X,t}
-$$
-
-$$
-d\mathbf{F}_{Y,t} = \boldsymbol{\kappa}_Y (\boldsymbol{\mu}_Y - \mathbf{F}_{Y,t}) \, dt + \boldsymbol{\beta} (\mathbf{F}_{X,t} - \boldsymbol{\mu}_X) \, dt + \boldsymbol{\Sigma}_Y \, d\mathbf{W}_{Y,t}
-$$
-
-Discretizing with $\Delta t = 1$:
-
-$$
-\mathbf{F}_{X,t} = \boldsymbol{\mu}_X + \boldsymbol{\phi}_X \odot (\mathbf{F}_{X,t-1} - \boldsymbol{\mu}_X) + \boldsymbol{\sigma}_X \odot \boldsymbol{\eta}_{X,t}
-$$
-
-$$
-\mathbf{F}_{Y,t} = \boldsymbol{\mu}_Y + \boldsymbol{\phi}_Y \odot (\mathbf{F}_{Y,t-1} - \boldsymbol{\mu}_Y) + \boldsymbol{\beta} (\mathbf{F}_{X,t-1} - \boldsymbol{\mu}_X) + \boldsymbol{\sigma}_Y \odot \boldsymbol{\eta}_{Y,t}
-$$
-
-where $\boldsymbol{\phi} = e^{-\boldsymbol{\kappa}}$, and $\boldsymbol{\beta}$ captures the **cross-factor coupling** (convergence channel).
-
-**Convergence Evidence**: If $\boldsymbol{\kappa}_Y \in (0, 1)$ (equivalently $\boldsymbol{\phi}_Y$ ∈ (0, 1)) and the 95% credible interval lies entirely within this range, we have strong Bayesian evidence for mean-reversion.
-
-### 4.2. Positioning Relative to Existing Methods
-
-We did not find a prior methodology that combines: (i) **PLS to extract convergence-relevant factors** from two high-dimensional systems, (ii) **Factor-OU with cross-system coupling** via Bayesian MCMC, and (iii) an **integrated test suite** for validation. Adjacent traditions each miss at least one piece:
-
-| Method | Limitation |
-|--------|------------|
-| **Standard DFM** (Stock & Watson, 2002; Bai & Ng, 2008) | Single panel; no cross-system coupling |
-| **Cointegration tests** (Engle-Granger, Johansen) | Assumes known vectors or small $K$; no convergence speeds |
-| **Beta-convergence** (Barro & Sala-i-Martin, 1992) | Univariate; ignores factor structure |
-| **Panel unit root tests** (LLC, IPS) | No factor-based cross-section dependence |
-| **Continuous-time OU** (Phillips, Yu) | Univariate or uncoupled systems |
-
-**Novelty claim**: We phrase this as *"to our knowledge, we did not find…"* given the vast adjacent literature.
-
-## 5. Economic Applications
-
-### 5.1. Testing the Labor Theory of Value
-
-The primary application is testing whether market prices converge to labor-value prices:
-
-- **Do market prices converge to labor values?** Test mean-reversion toward embodied labor costs
-- **What is the speed of convergence?** Quantify half-lives
-- **Is convergence robust?** Validate through permutation, rotation, and sensitivity tests
-
-### 5.2. Sectoral Price Dynamics
-
-By integrating with **Bayesian CPI disaggregation**, the package enables:
-
-- Disaggregate CPI by economic sector using uncertain intermediary weights
+ ### 1. Overview
+ convergenceDFM is an R package that addresses a recurring problem in economic
+dynamics: "formally testing whether two high-dimensional economic systems converge
+toward a common equilibrium through latent factor structures."
+ At its core, the package addresses situations where you need to determine if disaggregated
+economic variables (e.g., sectoral prices, regional outputs) exhibit mean-reversion toward
+each other—a question central to economic theory but notoriously difficult to answer with
+standard tools. The solution combines dimension reduction, state-space modeling, and
+Bayesian inference to deliver convergence tests with full uncertainty quantification.
+ ### 2. The Problem
+ Economic convergence questions arise across many domains:
+ - **Variable X**: A set of theoretical or fundamental values (e.g., labor-value prices, long
+run equilibrium prices)
+- **Variable Y**: A set of observed market outcomes (e.g., market prices, CPI by sector)
+- **Latent Dynamics**: Unobserved common factors driving both X and Y over time
+ The challenge: How do you determine whether Y systematically reverts toward X when both
+are high-dimensional, noisy, and driven by latent dynamics?
+ Traditional approaches struggle because:
+ 1. Curse of dimensionality: Direct VAR on K-dimensional series requires O(K² p) parameters
+2. Cointegration tests assume specific functional forms and struggle with K > 5
+3. Cross-sectional regressions ignore temporal dynamics
+4. Standard factor models don't test for cross-system coupling
+ ### 3. The Solution
+ convergenceDFM implements an econometric framework that:
+ 1. Extracts latent factors from X and Y via Partial Least Squares (PLS), maximizing covariance
+between factor spaces
+2. Estimates Dynamic Factor Models (DFM) via VAR on the joint factor space with robust (HC
+HAC) inference
+3. Fits discrete-time Factor Ornstein-Uhlenbeck / AR(1) processes to quantify meanreversion speeds and cross-factor coupling via Bayesian MCMC, with full convergence
+diagnostics
+4. Tests convergence formally through a stationary-band test on the persistence, Johansen
+cointegration, and unit-root tests on equilibrium errors
+5. Validates robustness through time-shift / block-bootstrap coupling nulls, a delete-one
+sector jackknife, and reweighting sensitivity
+ ### 4. Key Innovation
+ "This package provides an integrated framework for testing multi-system convergence
+through latent factor dynamics with full Bayesian uncertainty quantification."
+ The package's design rests on recognizing that:
+ - PLS factor extraction yields a low-dimensional representation tuned to cross-system
+covariance
+- Factor-OU/AR(1) models with cross-equation coupling β directly parameterize the
+convergence channel
+- Half-lives τ = ln(0.5)/ln(φ) (with φ = e^(−κΔt)) provide interpretable convergence speeds
+- Coupling significance is assessed with nulls that break the cross-series temporal alignment
+(not orthogonal rotations, which leave the coupling statistics invariant)
+ This enables:
+ - Formal hypothesis testing rather than ad-hoc correlation analysis
+- Interpretable parameters (half-lives in periods, coupling strengths)
+- Transparent uncertainty propagation through Bayesian posteriors and MCMC diagnostics
+- Robustness verification through multiple diagnostic tests
+ #### 4.1. Mathematical Framework
+ ##### 4.1.1. Factor Extraction via PLS
+ Given observed matrices **X** ∈ ℝ^(T × K_x) and **Y** ∈ ℝ^(T × K_y), factors are
+extracted:
+ **F**_X = **X** **W**_X, **F**_Y = **Y** **W**_Y
+ where **W**_X, **W**_Y maximize Cov(**F**_X, **F**_Y) subject to orthonormality
+constraints. Optimal component count uses cross-validated RMSEP with the one-standard
+error rule. Because PLS is supervised (it uses **Y**), the in-sample fit of "Y from X factors" is
+optimistic; rely on the out-of-sample diagnostics. ##### 4.1.2. Dynamic Factor Model
+ Joint factor dynamics follow a VAR(p):
+ [**F**_{X,t}, **F**_{Y,t}]ᵀ = **c** + Σ **A**_j [**F**_{X,t-j}, **F**_{Y,t-j}]ᵀ + **ε**_t
+ Stability requires all eigenvalues of the companion matrix inside the unit circle. Per-root
+half-lives are τ_i = ln(0.5)/ln(ρ_i) from the eigenvalue moduli ρ_i; system persistence is
+governed by the largest-modulus (dominant) root.
+ ##### 4.1.3. Factor Ornstein-Uhlenbeck / AR(1) Model
+ Continuous-time motivation:
+ d**F**_{X,t} = **κ**_X (**μ**_X - **F**_{X,t}) dt + **Σ**_X d**W**_{X,t}
+ d**F**_{Y,t} = **κ**_Y (**μ**_Y - **F**_{Y,t}) dt + **β** (**F**_{X,t} - **μ**_X) dt +
+**Σ**_Y d**W**_{Y,t}
+ Estimated discrete-time form (sampling interval Δt = 1):
+ **F**_{X,t} = **μ**_X + **φ**_X ⊙ (**F**_{X,t-1} - **μ**_X) + **σ**_X ⊙ **η**_{X,t}
+ **F**_{Y,t} = **μ**_Y + **φ**_Y ⊙ (**F**_{Y,t-1} - **μ**_Y) + **β** (**F**_{X,t-1} - **μ**_X)
++ **σ**_Y ⊙ **η**_{Y,t}
+ where **φ** = e^(−**κ**Δt) (so **κ** = −log(**φ**)/Δt and the half-life is log(0.5)/log(φ)),
+and **β** captures cross-factor coupling (the convergence channel).
+ **Convergence Evidence**: a factor is mean-reverting when the *entire* credible interval
+of its persistence **φ** lies inside the stationarity band (−1, 1). Crucially, **φ** is **not**
+constrained to (0, 1): it is given a generous support (−1.5, 1.5) and a weakly-informative,
+convergence-neutral prior normal(0.5, 0.5), so the posterior can place mass on unit-root or
+explosive dynamics. Convergence is therefore a *testable conclusion*, not an artifact of the
+parameterization. The model is estimated by Bayesian MCMC, and `estimate_factor_OU()`
+returns convergence diagnostics (split R-hat, bulk/tail ESS, divergent transitions) and
+automatically re-runs with higher `adapt_delta`/`max_treedepth` if divergences are
+detected.
+ #### 4.2. Positioning Relative to Existing Methods
+We did not find a prior framework combining: (i) PLS to extract convergence-relevant
+factors from two high-dimensional systems, (ii) a Factor-OU/AR(1) model with cross-system
+coupling via Bayesian MCMC, and (iii) an integrated test suite for validation.
+ | Method | Limitation |
+|--------|-----------|
+| Standard DFM (Stock & Watson, 2002; Bai & Ng, 2008) | Single panel; no cross-system
+coupling |
+| Cointegration tests (Engle-Granger, Johansen) | Assumes known vectors or small K; no
+convergence speeds |
+| Beta-convergence (Barro & Sala-i-Martin, 1992) | Univariate; ignores factor structure |
+| Panel unit root tests (LLC, IPS) | No factor-based cross-section dependence |
+| Continuous-time OU (Phillips, Yu) | Univariate or uncoupled systems |
+ ### 5. Economic Applications
+ #### 5.1. Testing the Labor Theory of Value
+ Primary application tests whether market prices converge to labor-value prices:
+ - Do market prices converge to labor values? Test mean-reversion toward embodied labor
+costs
+- What is the speed of convergence? Quantify half-lives
+- Is convergence robust? Validate through time-shift coupling nulls, jackknife, and sensitivity
+tests
+ #### 5.2. Sectoral Price Dynamics
+ By integrating with a CPI disaggregation step, the package enables:
+ - Disaggregate CPI by economic sector using uncertain intermediary weights
 - Compare disaggregated prices to sectoral fundamentals
 - Test for sector-specific convergence patterns
-
-### 5.3. Regional Economic Convergence
-
-The framework applies to classic regional convergence questions:
-
-- Do poor regions catch up to rich regions? (Barro-style convergence)
+ #### 5.3. Regional Economic Convergence
+ Framework applies to classic regional convergence questions:
+ - Do poor regions catch up to rich regions? (Barro-style convergence)
 - At what speed does convergence occur?
 - Is convergence conditional on structural factors?
-
-## 6. Applications Beyond Traditional Economics
-
-The framework generalizes to any domain with the **multi-system convergence problem**:
-
-### 6.1. Finance
-Test whether asset prices converge to fundamental values. Estimate mean-reversion speeds for pairs trading strategies. Validate market efficiency hypotheses with rigorous half-life estimation.
-
-### 6.2. Macroeconomic Forecasting
-Model the joint dynamics of leading and lagging indicators. Test whether survey expectations converge to realized outcomes. Quantify forecast error mean-reversion.
-
-### 6.3. Environmental Economics
-Test whether pollution levels converge toward regulatory targets. Estimate adjustment speeds to environmental policy shocks. Validate sustainability convergence across regions.
-
-### 6.4. Health Economics
-Analyze whether regional health outcomes converge to national benchmarks. Test effectiveness of health policy interventions through convergence speed. Study healthcare cost convergence across providers.
-
-## 7. Technical Approach
-
-### 7.1. Core Algorithm
-
-```r
-# 1. Diagnose and prepare data
-data_clean <- diagnose_data(X_matrix, Y_matrix)
-
-# 2. Extract factors via PLS with optimal component selection
-selection <- select_optimal_components_safe(X, Y, max_comp = 5)
-factors <- extract_pls_factors(selection)
-
-# 3. Estimate Dynamic Factor Model
-dfm_result <- estimate_DFM(factors_data, p = 2, compute_oos = TRUE, hc_type = "HC3")
-
-# 4. Estimate Factor Ornstein-Uhlenbeck model (Stan or fallback)
-ou_result <- estimate_factor_OU(factors_data, chains = 4, iter = 2000)
-
-# 5. Run formal convergence tests
-convergence_tests <- list(
-  unit_root = test_longrun_error(factors_data, ou_result),
-  cointegration = test_cointegration_control(factors_data, max_lag = 4),
-  ou_posteriors = extract_ou_posteriors(ou_result, confidence = 0.95)
+### 6. Applications Beyond Traditional Economics
+ Framework generalizes to any domain with the multi-system convergence problem:
+ #### 6.1. Finance
+ Test whether asset prices converge to fundamental values. Estimate mean-reversion speeds
+for pairs trading strategies. Validate market efficiency hypotheses with half-life estimation.
+ #### 6.2. Macroeconomic Forecasting
+ Model the joint dynamics of leading and lagging indicators. Test whether survey
+expectations converge to realized outcomes. Quantify forecast error mean-reversion.
+ #### 6.3. Environmental Economics
+ Test whether pollution levels converge toward regulatory targets. Estimate adjustment
+speeds to environmental policy shocks. Validate sustainability convergence across regions.
+ #### 6.4. Health Economics
+ Analyze whether regional health outcomes converge to national benchmarks. Test
+effectiveness of health policy interventions through convergence speed. Study healthcare
+cost convergence across providers.
+ ### 7. Technical Approach
+ #### 7.1. Core Algorithm
+ ```r
+# 1. Diagnose and prepare data (optional explicit seed for reproducibility)
+data_clean <- diagnose_data(X_matrix, Y_matrix, seed = 123)
+ # 2. Extract factors via PLS with optimal component selection
+sel <- select_optimal_components_safe(data_clean$X_matrix, data_clean$Y_matrix,
+max_comp = 5, seed = 123)
+factors_data <- list(
+scores_X = sel$pls_model$scores[, 1:sel$optimal_ncomp, drop = FALSE],
+scores_Y = sel$pls_model$Yscores[, 1:sel$optimal_ncomp, drop = FALSE]
 )
-
-# 6. Validate robustness
-robustness <- run_convergence_robustness_tests(results, X_matrix, Y_matrix)
+ # 3. Estimate Dynamic Factor Model (HC/HAC robust inference)dfm_result <- estimate_DFM(factors_data, p = 2, compute_oos = TRUE, hc_type = "HC3")
+ # 4. Estimate Factor OU / AR(1) model (Stan if available, else AR(1) fallback)
+ou_result <- estimate_factor_OU(factors_data, chains = 4, iter = 2000, seed = 123)
+ # 5. Formal convergence tests
+convergence_tests <- list(
+unit_root = test_longrun_error(factors_data, ou_result), # generated-regressor
+caveat
+cointegration = test_cointegration_control(factors_data, max_lag = 4),
+ou_posteriors = extract_ou_posteriors(ou_result, confidence = 0.95)
+)
+ # (Most users should simply call run_complete_factor_analysis_robust(), which
+# orchestrates steps 1-5 and the robustness suite.)
 ```
-
-### 7.2. Model Components
-
-#### Dynamic Factor Model (DFM)
-- **VAR estimation** on joint factor space with automatic lag selection via BIC/AIC
-- **Stability diagnostics**: Eigenvalue modulus checks, Portmanteau tests for serial correlation
-- **Robust inference**: HC0–HC4 heteroskedasticity-consistent standard errors
-- **Out-of-sample evaluation**: Expanding window forecast RMSE
-
-#### Factor Ornstein-Uhlenbeck
-- **Stan backend** (cmdstanr or rstan) for full Bayesian inference
-- **Discrete AR(1) fallback** when Stan unavailable
-- **Key parameters**:
-  - $\phi_X, \phi_Y$: Autoregressive coefficients (mean-reversion speed)
-  - $\mu_X, \mu_Y$: Long-run means
-  - $\beta$: Cross-factor coupling matrix (convergence channel)
-  - $\sigma_X, \sigma_Y$: Innovation volatilities
-- **Derived quantities**: Half-lives, coupling strength, pseudo-$R^2$
-
-### 7.3. Convergence Tests
-
-| Test | Hypothesis | Method |
-|------|------------|--------|
-| Unit Root (ADF, PP) | $H_0$: Equilibrium errors have unit root | Augmented Dickey-Fuller, Phillips-Perron |
-| Johansen Cointegration | $H_0$: No cointegrating relations | Trace and eigenvalue tests |
-| OU Posteriors | $H_0$: $\kappa \notin (0,1)$ | 95% credible interval on $1 - \phi$ |
-| Half-life Bounds | $H_0$: Convergence too slow | Median half-life < threshold |
-
-### 7.4. Robustness Tests
-
-| Test | Purpose | Method |
+ #### 7.2. Model Components
+ **Dynamic Factor Model (DFM)**
+ - VAR estimation on the joint factor space with automatic lag selection (information criteria
++ stability + out-of-sample)
+- Stability diagnostics: eigenvalue modulus checks, Portmanteau test for serial correlation
+- Robust inference: HC0–HC4 heteroskedasticity-consistent standard errors (HC4
+implemented), and HAC (Newey-West) via `sandwich` when available; returns robust
+coefficients, standard errors, t-statistics and p-values
+- Out-of-sample evaluation: expanding-window one-step forecast R² (reported unclipped)
+ **Factor Ornstein-Uhlenbeck / AR(1)**
+ - Stan backend (cmdstanr or rstan) for full Bayesian inference; discrete AR(1) fallback when
+Stan is unavailable
+- Persistence **φ** has support (−1.5, 1.5) with a convergence-neutral prior, so non
+convergence is representable
+- Convergence diagnostics returned: split R-hat, bulk/tail ESS, divergent transitions;
+automatic re-run on divergences
+- Key parameters: **φ**_X, **φ**_Y (persistence), **μ**_X, **μ**_Y (long-run means),
+**β** (coupling), **σ**_X, **σ**_Y (volatilities)
+- Derived quantities: half-lives, coupling strength, pseudo-R²
+ #### 7.3. Convergence Tests | Test | Hypothesis | Method |
+|------|-----------|--------|
+| Stationary band (OU posteriors) | H₀: φ not stationary (\|φ\| ≥ 1) | Full credible interval
+of φ inside (−1, 1) |
+| Johansen Cointegration | H₀: rank ≤ r (sequential) | Trace / eigenvalue tests |
+| Unit Root (ADF, PP) | H₀: equilibrium errors have a unit root | Augmented Dickey-Fuller,
+Phillips-Perron |
+| Half-life Bounds | H₀: convergence too slow | Dominant-root / median half-life < threshold
+|
+ **Caveat (generated regressors):** the equilibrium errors fed to ADF/PP are built from
+*estimated* OU parameters. Standard Dickey-Fuller critical values over-reject on such
+residuals; corroborate any rejection with the Johansen test. The function emits a warning
+and returns a `caveat` field.
+ #### 7.4. Robustness Tests
+ | Test | Purpose | Method |
 |------|---------|--------|
-| Permutation | Signal vs. noise | Permute Y factors, compare coupling strength |
-| Rotation Null | Factor space significance | Random orthogonal rotations, compare metrics |
-| Jackknife | Observation influence | Leave-one-out stability |
+| Coupling Null | Factor-coupling significance | Circular time-shift / moving-block bootstrap
+of Y; breaks the X→Y alignment |
+| Permutation | Signal vs. noise | Circular time-shift of Y; compare coupling strength |
+| Jackknife | Sector influence | Delete-one-sector; bias, standard error, per-sector influence
+|
 | Reweighting | Prior sensitivity | Alternative sectoral weights |
-| Sensitivity Analysis | Weighting scheme robustness | Multiple aggregation schemes |
-
-### 7.5. Key Metrics
-
-#### Convergence Index
-Geometric mean of:
-- **Kappa score**: score = 𝟙[κ₉₅%CI ⊂ (0,1)]
-- **Cointegration score**: $\min(n_{coint} / (n_{vars} - 1), 1)$
-- **Half-life score**: Sigmoid transform of median half-life
-
-#### Robustness Index
-Geometric mean of:
-- **Permutation score**: Sigmoid transform of z-score
-- **Reweighting score**: $\exp(-2 \cdot \text{CV}_{coupling})$
-- **Jackknife score**: Retention rate
-
-#### Global Index
-$$\text{Global} = \sqrt{\text{Convergence} \times \text{Robustness}}$$
-
-**Interpretation**:
-
-| Global Index | Verdict |
-|--------------|---------|
+| Sensitivity Analysis | Weighting-scheme robustness | Multiple aggregation schemes |
+ All Monte Carlo p-values use the (1 + #{null ≥ obs})/(B + 1) correction and are Benjamini
+Hochberg (FDR)-adjusted across metrics. The out-of-sample channel additionally reports a
+Clark-West test of nested predictive accuracy. Every stochastic routine honors a `seed`.
+ > Note: a pure orthogonal-**rotation** null is retained only as an invariance diagnostic
+(`null_method = "rotation"`). The coupling statistics (Procrustes nuclear-norm ratio,
+canonical correlations, principal angles, dynamic-β Frobenius norm) are invariant to
+orthogonal rotation, so a rotation null is degenerate and cannot reject; use the default
+time-shift null for inference.
+ #### 7.5. Key Metrics
+ **Convergence Index** — geometric mean of:
+- Stationarity score: fraction of factors whose full φ credible interval lies in (−1, 1)- Cointegration score: min(n_coint / (n_vars − 1), 1)
+- Half-life score: sigmoid transform of the median half-life
+ **Robustness Index** — geometric mean of:
+- Coupling/permutation score: sigmoid transform of the z-score (time-shift null)
+- Reweighting score: exp(−2 · CV_coupling)
+- Jackknife score: retention / stability rate
+ **Global Index** — Global = √(Convergence × Robustness)
+ | Global Index | Verdict |
+|-------------|---------|
 | > 0.7 | Very strong evidence |
 | 0.6–0.7 | Solid evidence |
 | 0.5–0.6 | Moderate evidence |
 | < 0.5 | Insufficient evidence |
-
-## 8. Installation
-
-```r
+ > The global index is a heuristic summary that aggregates transformed sub-scores with
+fixed thresholds. Treat it as a summary, not a calibrated probability; base inference on the
+individual tests and their FDR-adjusted p-values.
+ ### 8. Installation
+ ```r
 # Install from GitHub
-devtools::install_github("IsadoreNabi/convergenceDFM")
-
-# For full functionality, also install Stan backend
-install.packages("cmdstanr", repos = c("https://mc-stan.org/r-packages/", getOption("repos")))
+remotes::install_github("IsadoreNabi/convergenceDFM")
+ # For the full Bayesian OU model, also install a Stan backend (optional):
+install.packages("cmdstanr", repos = c("https://mc-stan.org/r-packages/",
+getOption("repos")))
 cmdstanr::install_cmdstan()
-
-# Or use rstan
-install.packages("rstan")
+# or: install.packages("rstan")
 ```
-
-### 8.1. Dependencies
-
-**Required:**
-- `vars`: VAR estimation
-- `pls`: Partial Least Squares
-- `dplyr`, `tidyr`, `readxl`: Data manipulation
-- `stringr`, `magrittr`: Utilities
-
-**Suggested (for full functionality):**
-- `cmdstanr` or `rstan`: Bayesian OU estimation
-- `urca`: Unit root and cointegration tests
-- `zoo`: Time series utilities
-
-## 9. Quick Start
-
-```r
+ #### 8.1. Dependencies
+ **Required (Imports):**
+- vars: VAR estimation
+- pls: Partial Least Squares
+- urca: unit-root and cointegration tests
+- zoo: time-series utilities (interpolation)- dplyr, tidyr, readxl: data manipulation
+- stringr, magrittr: utilities
+- methods, parallel, stats, utils, grDevices, graphics: base infrastructure
+ **Suggested (optional functionality):**
+- cmdstanr or rstan (+ posterior): Bayesian OU estimation
+- sandwich, lmtest: reference HC/HAC robust inference (a self-contained HC fallback is used
+if absent)
+- testthat, knitr, rmarkdown: tests and vignette
+ ### 9. Quick Start
+ ```r
 library(convergenceDFM)
-
-# Run complete pipeline
+ # Run complete pipeline (set skip_ou = FALSE to run the Bayesian OU model;
+# it requires a Stan backend, otherwise an AR(1) fallback is used)
 results <- run_complete_factor_analysis_robust(
-  X_matrix = labor_values,      # K-sector theoretical values
-  Y_matrix = market_prices,     # K-sector observed prices
-  max_comp = 3,                 # Max PLS components
-  dfm_lags = 2,                 # VAR lag order
-  ou_chains = 4,                # MCMC chains
-  ou_iter = 2000,               # MCMC iterations per chain
-  run_convergence_tests = TRUE,
-  verbose = TRUE
+X_matrix = labor_values, # K-sector theoretical values
+Y_matrix = market_prices, # K-sector observed prices
+max_comp = 3, # Max PLS components
+dfm_lags = 2, # VAR lag order
+ou_chains = 4, # MCMC chains
+ou_iter = 2000, # MCMC iterations per chain
+skip_ou = FALSE,
+run_convergence_tests = TRUE,
+make_plots = FALSE, # plotting is opt-in (no side effects by default)
+seed = 123,
+verbose = TRUE
 )
-
-# Access results
-print(results$factor_ou$half_lives_Y)      # Convergence speeds
-print(results$convergence_tests$indices)   # Test scores
-
-# Visualize
-visualize_factor_dynamics(
-  dfm_result = results$dfm,
-  ou_result = results$factor_ou,
-  factors_data = results$factors
+ # Access results
+print(results$factor_ou$half_lives_Y) # Convergence speeds
+print(results$factor_ou$diagnostics) # MCMC R-hat / ESS / divergences
+print(results$convergence_tests$indices) # Test scores
+ # Coupling significance with the corrected time-shift null
+null <- run_rotation_null_on_results(results, B = 500, seed = 1,
+null_method = "circular_shift")
+print(null$p_values_fdr)
+ # Visualize (opt-in)visualize_factor_dynamics(
+dfm_result = results$dfm,
+ou_result = results$factor_ou,
+factors_data = results$factors
 )
 ```
-
-### 9.1. With CPI Disaggregation
-
-```r
-# Include Bayesian CPI disaggregation
+ #### 9.1. With CPI Disaggregation
+ ```r
 results <- run_complete_factor_analysis_robust(
-  X_matrix = labor_values,
-  Y_matrix = market_prices,
-  path_cpi = "data/cpi.xlsx",
-  path_weights = "data/weights.xlsx",
-  max_comp = 3,
-  verbose = TRUE
+X_matrix = labor_values,
+Y_matrix = market_prices,
+path_cpi = "data/cpi.xlsx",
+path_weights = "data/weights.xlsx",
+max_comp = 3,
+verbose = TRUE
 )
-
-# Run robustness tests
-robustness <- run_convergence_robustness_tests(
-  results_robust = results,
-  X_matrix = labor_values,
-  Y_matrix = market_prices,
-  path_cpi = "data/cpi.xlsx",
-  path_weights = "data/weights.xlsx",
-  run_permutation = TRUE,
-  run_reweighting = TRUE,
-  run_jackknife = TRUE,
-  verbose = TRUE
+ robustness <- run_convergence_robustness_tests(
+results_robust = results,
+X_matrix = labor_values,
+Y_matrix = market_prices,
+path_cpi = "data/cpi.xlsx",
+path_weights = "data/weights.xlsx",
+run_permutation = TRUE,
+run_reweighting = TRUE,
+run_jackknife = TRUE,
+verbose = TRUE
 )
 ```
-
-## 10. Interpretation Guide
-
-### 10.1. Half-Lives
-
-| Half-life (periods) | Interpretation |
-|---------------------|----------------|
-| < 2 | Very fast convergence |
+ > The CPI "disaggregation" is a convex weight blend (λ·P + (1−λ)·LT of a base weight matrix
+and an SVD-derived data weight), not a formal Bayesian posterior; the historical naming is
+kept for backward compatibility.
+ ### 10. Interpretation Guide
+ #### 10.1. Half-Lives
+ | Half-life (periods) | Interpretation |
+|-------------------|-----------------|| < 2 | Very fast convergence |
 | 2–5 | Fast convergence |
 | 5–10 | Moderate convergence |
 | 10–20 | Slow convergence |
 | > 20 | Very slow / no convergence |
-
-### 10.2. Coupling Strength ($\|\beta\|_F$)
-
-| Coupling | Interpretation |
-|----------|----------------|
+ #### 10.2. Coupling Strength (\|β\|_F)
+ | Coupling | Interpretation |
+|----------|-----------------|
 | > 0.5 | Strong X→Y transmission |
 | 0.2–0.5 | Moderate transmission |
 | < 0.2 | Weak transmission |
-
-### 10.3. Test p-values
-
-| p-value | Interpretation |
-|---------|----------------|
+ #### 10.3. Test p-values
+ | p-value | Interpretation |
+|---------|-----------------|
 | < 0.01 | Very strong evidence against null |
 | 0.01–0.05 | Strong evidence |
 | 0.05–0.10 | Moderate evidence |
 | > 0.10 | Insufficient evidence |
-
-## 11. Documentation
-
-### 11.1. Main Functions
-
-| Function | Description |
+ ### 11. Documentation
+ #### 11.1. Main Functions
+ | Function | Description |
 |----------|-------------|
-| `run_complete_factor_analysis_robust()` | End-to-end pipeline |
-| `diagnose_data()` | Data validation and preparation |
-| `select_optimal_components_safe()` | PLS component selection |
-| `estimate_DFM()` | Dynamic Factor Model estimation |
-| `estimate_factor_OU()` | Factor OU model (Stan or fallback) |
-| `test_cointegration_control()` | Johansen cointegration test |
-| `test_longrun_error()` | Unit root tests on equilibrium errors |
-| `extract_ou_posteriors()` | Extract OU posteriors with credible intervals |
-| `run_convergence_robustness_tests()` | Full robustness test suite |
-| `test_permutation_robustness()` | Permutation-based validation |
-| `rotation_null_test()` | Factor space rotation null |
-| `visualize_factor_dynamics()` | Visualization utilities |
-
-## 12. References
-
-Bai, J., & Ng, S. (2008). Large Dimensional Factor Analysis. *Foundations and Trends in Econometrics*, 3(2), 89–163.
-
-Barro, R. J., & Sala-i-Martin, X. (1992). Convergence. *Journal of Political Economy*, 100(2), 223–251.
-
-Engle, R. F., & Granger, C. W. J. (1987). Co-integration and Error Correction: Representation, Estimation, and Testing. *Econometrica*, 55(2), 251–276.
-
-Johansen, S. (1991). Estimation and Hypothesis Testing of Cointegration Vectors in Gaussian Vector Autoregressive Models. *Econometrica*, 59(6), 1551–1580.
-
-Phillips, P. C. B. (1991). Optimal Inference in Cointegrated Systems. *Econometrica*, 59(2), 283–306.
-
-Stock, J. H., & Watson, M. W. (2002). Forecasting Using Principal Components from a Large Number of Predictors. *Journal of the American Statistical Association*, 97(460), 1167–1179.
-
-Uhlenbeck, G. E., & Ornstein, L. S. (1930). On the Theory of the Brownian Motion. *Physical Review*, 36(5), 823–841.
-
-## 13. Contributing
-
-We welcome contributions! For contributions, contact via [[isadore.nabi@pm.me](mailto:isadore.nabi@pm.me)](mailto:isadore.nabi@pm.me)
-
-### 13.1. Development Guidelines
-
-- Follow tidyverse style guide
+| run_complete_factor_analysis_robust() | End-to-end pipeline |
+| diagnose_data() | Data validation and preparation |
+| select_optimal_components_safe() | PLS component selection |
+| estimate_DFM() | Dynamic Factor Model estimation |
+| estimate_factor_OU() | Factor OU / AR(1) model (Stan or fallback) + MCMC diagnostics |
+| test_cointegration_control() | Johansen cointegration test |
+| test_longrun_error() | Unit-root tests on equilibrium errors (with caveat) |
+| extract_ou_posteriors() | OU posteriors, credible intervals, stationary-band test |
+| run_convergence_robustness_tests() | Full robustness test suite |
+| test_permutation_robustness() | Time-shift permutation coupling test |
+| rotation_null_test() / run_rotation_null_on_results() | Coupling null (time-shift by default) |
+| rescue_short_run_channel() | Short-run X→Y channel (null + Clark-West OOS + Granger) |
+| deltaR2_ou() | Incremental R² of X with in-/out-of-sample (Clark-West) || make_X_innovations() | Reduced-form VAR innovations of X |
+| visualize_factor_dynamics() | Visualization utilities |
+ ### 12. References
+ Bai, J., & Ng, S. (2008). Large Dimensional Factor Analysis. *Foundations and Trends in
+Econometrics*, 3(2), 89–163.
+ Barro, R. J., & Sala-i-Martin, X. (1992). Convergence. *Journal of Political Economy*, 100(2),
+223–251.
+ Clark, T. E., & West, K. D. (2007). Approximately normal tests for equal predictive accuracy in
+nested models. *Journal of Econometrics*, 138(1), 291–311.
+ Cribari-Neto, F. (2004). Asymptotic inference under heteroskedasticity of unknown form.
+*Computational Statistics & Data Analysis*, 45(2), 215–233.
+ Diebold, F. X., & Mariano, R. S. (1995). Comparing Predictive Accuracy. *Journal of Business
+& Economic Statistics*, 13(3), 253–263.
+ Engle, R. F., & Granger, C. W. J. (1987). Co-integration and Error Correction. *Econometrica*,
+55(2), 251–276.
+ Johansen, S. (1991). Estimation and Hypothesis Testing of Cointegration Vectors in Gaussian
+Vector Autoregressive Models. *Econometrica*, 59(6), 1551–1580.
+ Mezzadri, F. (2007). How to generate random matrices from the classical compact groups.
+*Notices of the AMS*, 54(5), 592–604.
+ Phillips, P. C. B., & Ouliaris, S. (1990). Asymptotic Properties of Residual Based Tests for
+Cointegration. *Econometrica*, 58(1), 165–193.
+ Stock, J. H., & Watson, M. W. (2002). Forecasting Using Principal Components from a Large
+Number of Predictors. *Journal of the American Statistical Association*, 97(460), 1167–1179.
+ Uhlenbeck, G. E., & Ornstein, L. S. (1930). On the Theory of the Brownian Motion. *Physical
+Review*, 36(5), 823–841.
+ Vasicek, O. (1977). An equilibrium characterization of the term structure. *Journal of
+Financial Economics*, 5(2), 177–188.
+ Zeileis, A. (2004). Econometric Computing with HC and HAC Covariance Matrix Estimators.*Journal of Statistical Software*, 11(10), 1–17.
+ ### 13. Contributing
+ "Contributions are welcome. Please contact via isadore.nabi@pm.me"
+ #### 13.1. Development Guidelines
+ - Follow the tidyverse style guide
 - Document all exported functions with roxygen2
 - Include unit tests for new functionality
 - Update vignettes for user-facing changes
-
-## 14. Citation
-
-If you use convergenceDFM in your research, please cite:
-
-```bibtex
+ ### 14. Citation
+ ```
 @software{gomez2025convergence,
-  author = {Gómez Julián, José Mauricio},
-  title = {convergenceDFM: Dynamic Factor Models for Economic Convergence Analysis},
-  year = {2025},
-  url = {https://github.com/IsadoreNabi/convergenceDFM}
+author = {Gómez Julián, José Mauricio},
+title = {convergenceDFM: Dynamic Factor Models for Economic Convergence Analysis},
+year = {2025},
+version = {0.2.0},
+url = {https://github.com/IsadoreNabi/convergenceDFM}
 }
 ```
-
-## 15. License
-
-MIT License - see [[LICENSE](https://mit-license.org/)] file for details.
-
----
-
-**Author:** José Mauricio Gómez Julián.
-
-**ORCID:** https://orcid.org/0009-0000-2412-3150.
-
-**Year**: 2025.
+ ### 15. License
+ GPL-3 (see the package `DESCRIPTION`).
+ **Author:** José Mauricio Gómez Julián.
+**ORCID:** https://orcid.org/0009-0000-2412-3150
