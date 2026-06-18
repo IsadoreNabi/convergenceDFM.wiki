@@ -6,6 +6,21 @@
 
 At its core, the package addresses situations where you need to determine if disaggregated economic variables (e.g., sectoral prices, regional outputs) exhibit mean-reversion toward each other — a question central to economic theory but notoriously difficult to answer with standard tools. The solution combines dimension reduction, state-space modeling, and Bayesian inference to deliver convergence tests with full uncertainty quantification.
 
+> **Status (0.3.1).** Three changes since the 0.2.x line documented elsewhere: (i)
+> the CPI disaggregation is now a **genuine Bayesian posterior** — `convergenceDFM`
+> imports `BayesianDisaggregation` and delegates to `disaggregate_conjugate()`
+> (Kalman/RTS + Durbin–Koopman simulation smoother); the old deterministic blend was
+> removed (§7.6). (ii) A **Leave-Cluster-Out** validation (`test_leave_cluster_out()`
+> + a pluggable `build_cluster_map()`) generalizes the delete-one-sector jackknife to
+> deleting whole correlated clusters, the right robustness check under cross-sectional
+> dependence (§7.4). (iii) **Wedge diagnostics** (`compute_wedge()`,
+> `wedge_stationarity()`, `placebo_values()`) support the Marxian
+> price-of-production analysis: the construction-orthogonal, zero-sum wedge
+> `W = Phi - V = K G' - p` and its placebo negative controls (§7.6). The wedge tools
+> and the conjugate engine are **reused, as-is, by the `bayesianOU` Block 9
+> validation** (component E3) of the nested gravitation project, so this package is
+> the companion of `bayesianOU` and `BayesianDisaggregation`.
+
 ---
 
 ## 2. The Problem
@@ -232,11 +247,23 @@ convergence_tests <- list(
 |------|---------|--------|
 | Coupling Null | Factor-coupling significance | Circular time-shift / moving-block bootstrap of $Y$; breaks the $X \to Y$ alignment |
 | Permutation | Signal vs. noise | Circular time-shift of $Y$; compare coupling strength |
-| Jackknife | Sector influence | Delete-one-sector; bias, standard error, per-sector influence |
-| Reweighting | Prior sensitivity | Alternative sectoral weights |
+| Jackknife | Sector influence | Delete-one-sector; bias, standard error, per-sector influence (`test_jackknife_sectors()`) |
+| **Leave-Cluster-Out** | Robustness under cross-sectional dependence | Delete a whole correlated **cluster** (not one sector); `test_leave_cluster_out()` with a pluggable `build_cluster_map()` (vector or list; fallback correlation/community detection); reports bias / SE / per-cluster influence with a balance caveat |
+| Reweighting | Prior sensitivity | Alternative sectoral weights, re-disaggregated through the conjugate engine (`test_reweighting_robustness()`) |
 | Sensitivity Analysis | Weighting-scheme robustness | Multiple aggregation schemes |
 
-All Monte Carlo *p*-values use the $(1 + \#\{\text{null} \geq \text{obs}\})/(B + 1)$ correction and are Benjamini–Hochberg (FDR)-adjusted across metrics. The out-of-sample channel additionally reports a Clark–West test of nested predictive accuracy. Every stochastic routine honors a `seed`.
+> **Why Leave-Cluster-Out (D-IMPL-7.6, D-IMPL-10.3).** A delete-one-sector
+> jackknife understates influence when sectors are correlated: dropping one leaves
+> near-duplicates behind. Deleting a whole cluster (e.g. all of Manufacturing) is
+> the honest stress test under dependence. The clustering is **pluggable**: a fixed
+> hierarchy (the BEA sector map), or a fine input–output partition (Ward clustering
+> on the intermediate-flow profiles of the `use_YYYY` tables). The verdict is
+> *predictive robustness under dependence*, **not** a topological invariant — the
+> coupling is "robust" when no single cluster moves it by more than a stated
+> fraction. On the real 37-sector panel the coupling estimate is stable across both
+> the coarse (11-cluster) and fine (18-cluster I-O) maps.
+
+All Monte Carlo *p*-values use the $(1 + \sum_{b=1}^{B} \mathbf{1}[T_b^\star \geq T_{\text{obs}}]) / (B + 1)$ correction and are Benjamini–Hochberg (FDR)-adjusted across metrics. The out-of-sample channel additionally reports a Clark–West test of nested predictive accuracy. Every stochastic routine honors a `seed`.
 
 > **Note:** A pure orthogonal-**rotation** null is retained only as an invariance diagnostic (`null_method = "rotation"`). The coupling statistics (Procrustes nuclear-norm ratio, canonical correlations, principal angles, dynamic-$\beta$ Frobenius norm) are invariant to orthogonal rotation, so a rotation null is degenerate and cannot reject; use the default time-shift null for inference.
 
@@ -271,6 +298,45 @@ $$\text{Global} = \sqrt{\text{Convergence} \times \text{Robustness}}$$
 
 > The global index is a heuristic summary that aggregates transformed sub-scores with fixed thresholds. Treat it as a summary, not a calibrated probability; base inference on the individual tests and their FDR-adjusted *p*-values.
 
+### 7.6. CPI disaggregation and wedge diagnostics
+
+#### 7.6.1. Disaggregation: one canonical Bayesian engine
+
+When a CPI path and a weight matrix are supplied, the disaggregation step delegates
+to `BayesianDisaggregation::disaggregate_conjugate()` — a genuine closed-form
+Bayesian posterior (Kalman filter + RTS smoother in levels, joint draws from the
+Durbin–Koopman simulation smoother), in which the aggregate CPI is a real
+observation density. The deterministic blend of the 0.1.x/0.2.x line was removed
+(it never conditioned on the CPI; see §7.6 note above), and `convergenceDFM` retains
+only the hardened readers `read_cpi()` / `read_weights_matrix()`. This is the same
+engine the `bayesianOU` nested model consumes by multiple imputation, so the two
+packages share one disaggregation contract rather than two divergent ones.
+
+#### 7.6.2. The wedge (Marxian prices of production)
+
+For the price-of-production application, `convergenceDFM` exports the **wedge**
+tools used to separate the redistributive Marxian content from the shared cost
+price. With the production price `Phi = k + K G'` and the value `V = k + p`, the
+wedge cancels the common cost price `k = c + v` by construction:
+
+$$W_i = \Phi_i - V_i = K_i G' - p_i,\qquad \sum_i W_i = 0\ \text{(since } G' = \tfrac{\sum p}{\sum K}).$$
+
+| Function | Purpose |
+|----------|---------|
+| `compute_wedge(K, Gprime, p)` | builds `W = K G' - p` with a per-year zero-sum check |
+| `wedge_stationarity(W)` | per-sector AR(1) half-life + ADF, panel summary (no single fabricated panel *p*-value) |
+| `placebo_values(...)` | negative controls: `"uniform"` (`p = G' K`, so `V = Phi`, the no-redistribution null) and `"permute"` (a seeded derangement mis-pairing `K_i` with `p_i` while preserving the yearly total) |
+
+The empirical lesson, reported anti-overreach: on the real panel the wedge is
+zero-sum (`~2e-16`), bounded (`|W|/Phi` median `~6%`) and highly persistent
+(`rho ~ 0.96`, half-life `~10` years), but a univariate ADF rejects a unit root in
+only `1/37` sectors and a permutation placebo does **not** separate (empirical
+`p ~ 0.65`). With 61 annual observations and decade-scale half-lives the univariate
+test is structurally underpowered — the **low-`kappa` trap** made visible, not a
+failure. The dynamic discrimination is therefore left to the hierarchical OU
+posterior of `kappa` (in `bayesianOU`) and out-of-sample forecasting, where these
+tools serve as the **E3** component of that project's Block 9 validation.
+
 ---
 
 ## 8. Installation
@@ -294,6 +360,7 @@ cmdstanr::install_cmdstan()
 - `pls`: Partial Least Squares
 - `urca`: unit-root and cointegration tests
 - `zoo`: time-series utilities (interpolation)
+- `BayesianDisaggregation`: canonical conjugate CPI disaggregation engine (§7.6)
 - `dplyr`, `tidyr`, `readxl`: data manipulation
 - `stringr`, `magrittr`: utilities
 - `methods`, `parallel`, `stats`, `utils`, `grDevices`, `graphics`: base infrastructure
@@ -370,7 +437,18 @@ robustness <- run_convergence_robustness_tests(
 )
 ```
 
-> The CPI "disaggregation" is a convex weight blend ($\lambda \cdot P + (1 - \lambda) \cdot L^T$ of a base weight matrix and an SVD-derived data weight), not a formal Bayesian posterior; the historical naming is kept for backward compatibility.
+> **Disaggregation engine (0.3.0+).** The CPI disaggregation is **no longer** a
+> deterministic convex weight blend. The old $\lambda \cdot P + (1 - \lambda) \cdot L^T$
+> blend (and its `run_disaggregation_custom_prior` companion, which never
+> conditioned on the CPI) was **removed**: `convergenceDFM` now **imports**
+> `BayesianDisaggregation` and delegates to its canonical conjugate engine
+> `disaggregate_conjugate()` — a genuine closed-form Bayesian posterior (Kalman
+> filter + RTS smoother in levels, with joint draws from the Durbin–Koopman
+> simulation smoother), in which the aggregate CPI enters as a real observation
+> density. Reusing one engine across the two packages avoids a duplicated method;
+> `convergenceDFM` keeps only the hardened readers `read_cpi()` /
+> `read_weights_matrix()` (the latter internal). See the
+> `canonical-disaggregation-and-leave-cluster-out` vignette and §7.6.
 
 ---
 
@@ -421,11 +499,21 @@ robustness <- run_convergence_robustness_tests(
 | `extract_ou_posteriors()` | OU posteriors, credible intervals, stationary-band test |
 | `run_convergence_robustness_tests()` | Full robustness test suite |
 | `test_permutation_robustness()` | Time-shift permutation coupling test |
+| `test_jackknife_sectors()` | Delete-one-sector jackknife (bias / SE / influence) |
+| `test_leave_cluster_out()` | Delete-one-**cluster** robustness under cross-sectional dependence |
+| `build_cluster_map()` | Pluggable sector→cluster map (vector/list; correlation/community fallback) |
+| `test_reweighting_robustness()` | Reweighting sensitivity, re-disaggregated through the conjugate engine |
 | `rotation_null_test()` / `run_rotation_null_on_results()` | Coupling null (time-shift by default) |
 | `rescue_short_run_channel()` | Short-run $X \to Y$ channel (null + Clark–West OOS + Granger) |
 | `deltaR2_ou()` | Incremental $R^2$ of $X$ with in-/out-of-sample (Clark–West) |
 | `make_X_innovations()` | Reduced-form VAR innovations of $X$ |
-| `visualize_factor_dynamics()` | Visualization utilities |
+| `choose_var_lag()` | VAR lag-order selection (information criteria + stability) |
+| `compute_wedge()` | Marxian wedge $W = K G' - p$ with zero-sum check (§7.6) |
+| `wedge_stationarity()` | Per-sector AR(1) half-life + ADF panel summary of the wedge |
+| `placebo_values()` | Wedge negative controls (`"uniform"` / `"permute"`) |
+| `read_cpi()` / `read_weights_matrix()` | Hardened CPI / weight-matrix readers (the latter internal) |
+| `visualize_factor_dynamics()` / `visualize_factor_dynamics_simple()` | Visualization utilities |
+| `plot_error_correction_panel()` | Error-correction panel plot |
 
 ---
 
@@ -467,7 +555,7 @@ Contributions are welcome. Please contact via [isadore.nabi@pm.me](mailto:isador
   author = {G\'{o}mez Juli\'{a}n, Jos\'{e} Mauricio},
   title  = {convergenceDFM: Dynamic Factor Models for Economic Convergence Analysis},
   year   = {2025},
-  version = {0.2.0},
+  version = {0.3.1},
   url    = {https://github.com/IsadoreNabi/convergenceDFM}
 }
 ```
